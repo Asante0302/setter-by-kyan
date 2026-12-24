@@ -100,3 +100,9 @@ test("« c'est un robot ? Je veux un humain » : la vérité part avec le relais
   await exchange(id, p, "C'est un robot ? Je veux un humain", say('passer', 'x', { raison: 'Veut un humain' }));
   assert.match(last(p), /^Je suis l'assistant IA de Julien, chez Cuisines Martin\. Je préviens/);
 });
+test("l'IA est en panne et on demande si c'est un robot : la vérité part quand même", async () => {
+  const id = await company(), p = await opened(id), boom = () => { throw new Error('panne'); };
+  await exchange(id, p, "C'est un robot ?", boom); script.push(boom, boom);
+  for (let i = 0; i < 3; i++) { pass(3 * MIN); await engine.tick(id); }
+  assert.match(last(p), /^Je suis l'assistant IA de Julien/);
+});

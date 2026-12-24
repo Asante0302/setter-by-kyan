@@ -5,7 +5,7 @@ import { open, sha } from './crypto.js';
 import { clock, MIN, HOUR, DAY } from './clock.js';
 import { config } from './config.js';
 import * as zernio from './zernio.js';
-import { think, STOP } from './brain.js';
+import { think, STOP, ASKS_AI, truth } from './brain.js';
 import { freeSlots, shortlist, label, whenText, followupTime, local } from './slots.js';
 import { EMPTY, templateSpecs, missing, normalPhone, Invalid } from './profile.js';
 
@@ -201,7 +201,7 @@ async function reply(a, l) {
     await read(a, l); l = lead(l.id);
     if (!l.reply_due) return; // elle a dit stop, ou un humain a répondu
     if (l.failures < 2) return run('UPDATE leads SET failures = failures + 1, reply_due = ? WHERE id = ?', clock.now() + 2 * MIN, l.id);
-    return handOver(a, l, `L'agent est en panne : ${String(e.message).slice(0, 150)}`, `Bien reçu, merci. On ${toYou(p)} répond directement.`);
+    return handOver(a, l, `L'agent est en panne : ${String(e.message).slice(0, 150)}`, `${ASKS_AI.test(history(l.id).findLast((m) => m.dir === 'in')?.text || '') ? truth(p) : 'Bien reçu, merci.'} On ${toYou(p)} répond directement.`);
   }
   // Elle a pu écrire pendant que l'IA réfléchissait : on relit avant d'envoyer.
   await read(a, l);

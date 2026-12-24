@@ -28,7 +28,7 @@ export const ASKS_AI = /\b(robots?|bots?|une machine(?! [àa])|chat ?bot|chat ?g
 const CLAIMS_HUMAN = /je (ne )?suis pas (du tout )?(un |une )?(robot|bot|ia|machine|assistant)|je suis (bien |vraiment )?(un humain|un [êe]tre humain|une vraie personne|une personne r[ée]elle|humaine?\b)/i;
 const DENIES = /\b(pas|aucune?|non|ni)\b[^.!?\n]*\b(robots?|bots?|ia|machine|assistante?|automatique)\b|\ben personne\b|\bun(e)? vrai(e)? (humain|personne)/i;
 /** La seule réponse permise à « c'est un robot ? ». Le code l'impose, l'IA ne choisit pas. */
-const truth = (p) => `Je suis l'assistant IA de ${p.sender}, chez ${p.company}.`;
+export const truth = (p) => `Je suis l'assistant IA de ${p.sender}, chez ${p.company}.`;
 const DAY = /\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd['’]hui)\b/i;
 
 /** Rend la liste des fautes. Vide = le message peut partir. */
