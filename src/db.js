@@ -90,6 +90,10 @@ function upgrade() {
   db.exec('PRAGMA foreign_keys = ON');
 }
 upgrade();
+/** Deux apps sur les mêmes données écriraient deux fois à la même personne. Changer de journal n'est permis qu'à celui qui est seul sur la base : ça marche avec toutes les versions, et rien ne reste bloqué après une panne. */
+export function alone() {
+  try { db.exec('PRAGMA journal_mode = DELETE'); return true; } catch (e) { if (!/locked|busy/i.test(e.message)) throw e; return false; } finally { db.exec('PRAGMA journal_mode = WAL'); }
+}
 const cache = new Map();
 const st = (sql) => { let s = cache.get(sql); if (!s) cache.set(sql, (s = db.prepare(sql))); return s; };
 export const one = (sql, ...a) => st(sql).get(...a);

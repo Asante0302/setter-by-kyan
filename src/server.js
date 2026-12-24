@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
-import { one, all, run, tx } from './db.js';
+import { one, all, run, tx, alone } from './db.js';
 import { token, sha, hashPassword, checkPassword, seal, open } from './crypto.js';
 import { clock, DAY, HOUR } from './clock.js';
 import * as team from './team.js';
@@ -413,6 +413,7 @@ export const server = http.createServer((req, res) => handle(req, res).catch((e)
   console.error(e); reply(res, 500, { error: 'Une erreur est arrivée. Réessayez.' });
 }));
 export function start() {
+  if (!alone()) { console.error('Une autre app Setter by Kyan est déjà allumée sur ces données. Arrêtez-la d\'abord (Ctrl + C dans sa fenêtre), puis recommencez.'); process.exit(1); }
   return new Promise((ok) => server.listen(config.port, config.host, () => { console.log(`Setter by Kyan est prêt : ${config.publicUrl}`); ok(engine.startLoop(config.demo ? 1500 : 10e3)); }));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await start();

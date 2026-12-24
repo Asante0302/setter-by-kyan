@@ -17,6 +17,11 @@ const json = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch 
 const version = (dir) => { const p = json(join(dir, 'package.json')); return p?.name === 'setter-by-kyan' ? p.version : null; };
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+/** Avant la 0.3, l'app ne se présentait pas à cet outil : on ne la pilote pas, et on ne lance rien à côté. */
+const tooOld = () => { try { return !readFileSync(join(APP, 'src/server.js'), 'utf8').includes('SETTER_RUN'); } catch { return true; } };
+const oldOn = async () => { const x = await health(Number(env().PORT) || 3000); return x?.ok === true && !x.app; };
+const STOP_OLD = 'L\'ancienne version de l\'app est encore allumée. Arrêtez-la dans sa fenêtre (Ctrl + C), puis recommencez. Rien n\'a été touché.';
+
 /* ---------- Installer ---------- */
 function nodeOk() { const [a, b] = process.versions.node.split('.').map(Number); return a > 22 || (a === 22 && b >= 13); }
 function needNode() { if (!nodeOk()) throw new Stop(`Il faut Node.js 22.13 ou plus. Ici : ${process.versions.node}. À télécharger sur https://nodejs.org (version LTS).`); }
@@ -26,6 +31,7 @@ async function installer() {
   if (!mine) throw new Stop('Le code de Setter by Kyan est introuvable à côté de cet outil.');
   if (!old && existsSync(APP) && readdirSync(APP).some((f) => !['node_modules', 'data', '.env'].includes(f))) throw new Stop(`Le dossier ${APP} contient déjà autre chose. Rien n'a été touché. Choisissez un autre dossier avec la variable SETTER_DIR.`);
   let said = `Déjà installé dans ${APP} (version ${old}).`;
+  if (old && old !== mine && await oldOn()) throw new Stop(STOP_OLD);
   if (linked) said = `${APP} est un dossier git : je n'y copie rien. Pour le mettre à jour : git pull.`;
   else if (HERE !== APP && (old !== mine || has('--refaire'))) {
     const was = await running(false); if (was) await arreter(false);
@@ -45,7 +51,7 @@ async function installer() {
   }
   console.log(said);
 }
-function installed() { needNode(); if (!version(APP)) throw new Stop('L\'app n\'est pas encore installée. Lancez d\'abord : installer.'); }
+function installed() { needNode(); if (!version(APP)) throw new Stop('L\'app n\'est pas encore installée. Lancez d\'abord : installer.'); if (tooOld()) throw new Stop(`L'app dans ${APP} est trop ancienne pour cet outil. ${existsSync(join(APP, '.git')) ? 'Arrêtez-la, puis faites git pull dans ce dossier.' : 'Lancez d\'abord : installer.'}`); }
 
 /* ---------- Lancer, arrêter ---------- */
 const runFile = (demo) => join(APP, 'data', demo ? 'demo.json' : 'lancement.json');
@@ -66,22 +72,25 @@ function show(url) {
 }
 async function lancer(demo) {
   installed(); const on = await running(demo); if (on) { show(on.url); return console.log(`${demo ? 'La démo' : 'L\'app'} tourne déjà : ${on.url}`); }
-  const want = demo ? 3100 : Number(env().PORT) || 3000; let port = 0;
+  if (!demo && await oldOn()) throw new Stop(STOP_OLD);
+  const want = demo ? 3100 : Number(env().PORT) || 3000, dot = join(APP, '.env'), before = existsSync(dot) ? readFileSync(dot, 'utf8') : null; let port = 0;
   for (let i = 0; i < 20 && !port; i++) if (await free(want + i)) port = want + i;
   if (!port) throw new Stop(`Aucune place libre entre les ports ${want} et ${want + 19}.`);
   mkdirSync(join(APP, 'data'), { recursive: true, mode: 0o700 });
   if (!demo && port !== want) { // la même adresse à chaque fois, sinon la connexion Zernio ne revient pas au bon endroit
-    const f = join(APP, '.env'), t = existsSync(f) ? readFileSync(f, 'utf8') : ''; writeFileSync(f, /^\s*PORT\s*=.*$/m.test(t) ? t.replace(/^\s*PORT\s*=.*$/m, `PORT=${port}`) : `${t}${t && !t.endsWith('\n') ? '\n' : ''}PORT=${port}\n`, { mode: 0o600 });
+    const t = before || ''; writeFileSync(dot, /^\s*PORT\s*=.*$/m.test(t) ? t.replace(/^\s*PORT\s*=.*$/m, `PORT=${port}`) : `${t}${t && !t.endsWith('\n') ? '\n' : ''}PORT=${port}\n`, { mode: 0o600 });
   }
   const run = randomBytes(16).toString('hex'), log = join(APP, 'data', demo ? 'demo.log' : 'app.log'), out = openSync(log, 'w', 0o600), url = `http://127.0.0.1:${port}`;
   const vars = { ...process.env, SETTER_RUN: run, PORT: String(port), ...(demo ? { PUBLIC_URL: url, HOST: '127.0.0.1' } : {}) };
   const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', demo ? 'scripts/demo.js' : 'src/server.js'], { cwd: APP, env: vars, detached: true, windowsHide: true, stdio: ['ignore', out, out] }); p.unref();
   writeFileSync(runFile(demo), JSON.stringify({ pid: p.pid, port, run }), { mode: 0o600 });
   for (let i = 0; i < 80; i++) { await pause(250); const on2 = await running(demo); if (on2?.pid) { show(on2.url); return console.log(demo ? `La démo est ouverte : ${on2.url}\nAdresse : demo@exemple.test, mot de passe : demo-demo (déjà écrits). Tout est faux, rien ne part.` : `L'app est ouverte : ${on2.url}\nElle tourne tant que cet ordinateur reste allumé.`); } if (p.exitCode !== null) break; }
+  p.kill(); rmSync(runFile(demo), { force: true }); if (!demo && port !== want) { if (before === null) rmSync(dot, { force: true }); else writeFileSync(dot, before, { mode: 0o600 }); } // rien ne reste allumé, rien n'est changé
   throw new Stop(`L'app ne démarre pas. Fin du journal :\n${readFileSync(log, 'utf8').slice(-800)}`);
 }
 async function arreter(demo) {
-  const on = await running(demo); if (!on) return console.log(demo ? 'La démo est déjà arrêtée.' : 'L\'app est déjà arrêtée.');
+  const on = await running(demo); if (!on && !demo && await oldOn()) throw new Stop(STOP_OLD);
+  if (!on) return console.log(demo ? 'La démo est déjà arrêtée.' : 'L\'app est déjà arrêtée.');
   if (!on.pid) throw new Stop(`L'app sur ${on.url} n'a pas été lancée par cet outil. Arrêtez-la dans sa fenêtre (Ctrl + C).`);
   process.kill(on.pid); for (let i = 0; i < 40 && await health(on.port); i++) await pause(100);
   rmSync(runFile(demo), { force: true }); console.log(demo ? 'La démo est arrêtée.' : 'L\'app est arrêtée : l\'agent ne répond plus.');
@@ -110,6 +119,8 @@ async function etat() {
   if (!base.node_ok) return say({}, 'node', 'personne', 'Installer Node.js 22.13 ou plus, version LTS, depuis https://nodejs.org');
   if (!base.version) return say({}, 'installer', 'claude', 'Lancer la commande installer');
   if (base.version !== base.version_du_plugin && !existsSync(join(APP, '.git'))) base.mise_a_jour = 'Une autre version est prête : lancer installer, puis lancer.';
+  if (await oldOn()) return say({}, 'arreter_ancienne', 'personne', STOP_OLD);
+  if (tooOld()) return existsSync(join(APP, '.git')) ? say({}, 'git_pull', 'personne', `Faire git pull dans ${APP}`) : say({}, 'installer', 'claude', 'Lancer la commande installer');
   const on = await running(false), demo = await running(true); Object.assign(base, { allumee: Boolean(on), adresse: on?.url || null, demo: demo?.url || null });
   const { account: a, engine, server } = await open();
   if (!on) return say({}, 'lancer', 'claude', 'Lancer la commande lancer');

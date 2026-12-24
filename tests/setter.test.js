@@ -57,3 +57,15 @@ test('une mise à jour garde les données, les réglages et l\'ancien code', asy
   const r = await run(['installer']); assert.match(r.out, /Mis à jour .* 0\.0\.1 vers/); const [old] = readdirSync(join(app, 'anciennes-versions')); assert.equal(readFileSync(join(app, 'anciennes-versions', old, 'src/prompt.md'), 'utf8'), 'mon texte à moi');
   assert.match(readFileSync(join(app, 'src/prompt.md'), 'utf8'), /# Ta mission/); assert.match(readFileSync(join(app, '.env'), 'utf8'), /PORT=/); assert.ok(existsSync(join(app, 'data/setter.db')));
 });
+test('jamais deux apps sur les mêmes données, même avec une ancienne version', async () => {
+  const dot = readFileSync(join(app, '.env'), 'utf8'), port = Number(dot.match(/PORT=(\d+)/)[1]);
+  // Une app allumée à la main, sur un autre port : l'outil refuse, ne laisse rien allumé et ne change aucun réglage.
+  const env = { ...process.env, DATA_DIR: join(app, 'data'), PORT: String(port + 9) }, p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], { cwd: app, env, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((ok) => p.stdout.once('data', ok));
+  const busy = createServer((_, res) => res.end('autre chose')); await new Promise((ok) => busy.listen(port, '127.0.0.1', ok));
+  let r = await run(['lancer', '--sans-navigateur']); assert.equal(r.code, 1); assert.match(r.err, /déjà allumée sur ces données/); assert.equal(readFileSync(join(app, '.env'), 'utf8'), dot); await assert.rejects(fetch(`http://127.0.0.1:${port + 1}/health`)); assert.ok(!existsSync(join(app, 'data/lancement.json')));
+  assert.equal((await fetch(`http://127.0.0.1:${port + 9}/health`)).status, 200, 'celle qui tournait tourne encore'); busy.close(); busy.closeAllConnections(); p.kill(); await new Promise((ok) => p.once('close', ok));
+  // La 0.2 répond seulement { ok: true } : on demande de l'arrêter, sans rien lancer ni remplacer.
+  const old = createServer((_, res) => res.end('{"ok":true}')); await new Promise((ok) => old.listen(port, '127.0.0.1', ok));
+  assert.equal(await etape(), 'arreter_ancienne'); for (const c of ['lancer', 'arreter']) { r = await run([c]); assert.equal(r.code, 1); assert.match(r.err, /ancienne version de l'app est encore allumée/); } old.close(); old.closeAllConnections();
+  assert.match((await run(['lancer', '--sans-navigateur'])).out, /est ouverte/); assert.match((await run(['arreter'])).out, /est arrêtée/);
+});
