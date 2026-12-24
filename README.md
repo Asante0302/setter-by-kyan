@@ -27,13 +27,13 @@ Et aussi :
 | Protéger un numéro neuf | 10 personnes par jour au début, puis 20, puis 40 |
 | Rattraper un absent | Vous cliquez « Absent », il propose un autre moment |
 | Savoir ce qui marche | Demandes, réponses, rendez-vous, venus, signés, par campagne et par métier |
-| Être prévenu | Par mail et dans le navigateur |
+| Être prévenu | Par mail, dans Discord ou Slack, et dans le navigateur à chaque message si vous voulez |
 | Relier votre CRM | Il reçoit chaque événement, et il peut renvoyer « venu », « absent », « signé » |
 | Gérer plusieurs clients | Un espace par client, des invitations, votre nom, votre logo et vos couleurs |
 
 ## Le piloter depuis Claude
 
-Dans les réglages, « Piloter depuis Claude » donne une commande à coller dans [Claude Code](https://claude.com/claude-code). Vous pouvez alors dire « analyse mes discussions du mois » ou « crée une fiche pour ma niche ». Claude règle et lit. Il n'écrit à aucun prospect et n'allume pas l'agent.
+Dans les réglages, « Piloter depuis Claude » donne une commande à coller dans [Claude Code](https://claude.com/claude-code). Vous pouvez alors dire « analyse mes discussions du mois » ou « crée une fiche pour ma niche ». Claude lit et règle ce que l'agent dit. Il n'écrit à aucun prospect, n'allume pas l'agent et ne change pas à qui il écrit ni où partent les alertes : cela se fait dans l'app.
 
 Deux skills sont dans ce dépôt, Claude Code les trouve quand vous l'ouvrez dans ce dossier :
 

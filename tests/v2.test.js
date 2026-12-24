@@ -76,8 +76,32 @@ test('elle écrit en premier puis se tait : jamais relancée, à rappeler une fo
   assert.equal(z.sent.filter((s) => s.phone === '+33700000021').length, n);
   assert.match(db.one("SELECT call_reason FROM leads WHERE phone = '+33700000021'").call_reason, /ne relance pas/);
 });
+test('un stop écrit avant le premier message arrête tout, même si l\'accueil est éteint', async () => {
+  for (const inbound of ['off', 'site', 'all']) {
+    at(T0 + 80 * DAY); const id = await company({ inbound }), p = person(id); pass(30e3); z.say(p.phone, 'STOP, ne me contactez pas');
+    await engine.tick(id); pass(5 * MIN); await engine.tick(id); assert.equal(p.row.state, 'stopped', inbound);
+    assert.deepEqual(p.sent().map((s) => s.text), ["C'est noté, vous ne recevrez plus rien."], inbound);
+  }
+});
+test('elle écrit avant le premier message : on lui répond, sans envoyer le premier message en plus', async () => {
+  at(T0 + 90 * DAY); const id = await company(), p = person(id); pass(20e3); z.say(p.phone, 'Bonjour, je viens de remplir le formulaire'); script.push(say('repondre', 'Bonjour, quel projet ?'));
+  await engine.tick(id); pass(4 * MIN); await engine.tick(id); assert.deepEqual(p.sent().map((s) => s.text), ['Bonjour, quel projet ?']);
+});
+test('refus dans la pub, puis elle écrit : réponse possible, aucune relance, et absente = à rappeler', async () => {
+  at(T0 + 100 * DAY); const id = await company({ inbound: 'all' }); db.run('UPDATE accounts SET inbound_since = ? WHERE id = ?', clock.now(), id);
+  const r = engine.addLead(engine.account(id), { name: 'Paul', phone: '+33699999991', consent: 'refused', consentText: "J'accepte WhatsApp (non coché)", source: 'pub Meta' });
+  pass(MIN); z.say('+33699999991', 'Bonjour, une question'); await engine.tick(id); assert.equal(engine.lead(r.id).source, 'whatsapp'); assert.ok(engine.lead(r.id).consent_at);
+  db.run("UPDATE leads SET state = 'talking', called = 0, call_reason = NULL WHERE id = ?", r.id); for (let i = 0; i < 40; i++) { pass(6 * HOUR); await engine.tick(id); }
+  assert.equal(z.sent.filter((s) => s.phone === '+33699999991').length, 0);
+  db.run("INSERT INTO bookings (lead_id, account_id, start_at, end_at, status) VALUES (?, ?, ?, ?, 'booked')", r.id, id, clock.now() - HOUR, clock.now() - HOUR / 2);
+  await engine.setOutcome(engine.account(id), engine.lead(r.id), 'noshow'); assert.equal(z.sent.filter((s) => s.phone === '+33699999991').length, 0); assert.match(engine.lead(r.id).call_reason, /Absent/);
+});
+test('la phrase pour passer la main se règle', async () => {
+  at(T0 + 110 * DAY); const id = await company({ hand: 'Je reviens vers vous.' }), p = await opened(id);
+  await exchange(id, p, 'Je veux un humain', say('passer', 'x', { raison: 'Veut un humain.' })); assert.equal(p.sent().at(-1).text, 'Je reviens vers vous.');
+});
 test('toute nouvelle discussion : une ancienne discussion reste à l\'humain', async () => {
-  at(T0); const id = await company(); z.say('+33700000011', 'Salut c\'est Marc'); pass(HOUR);
+  at(T0 + 120 * DAY); const id = await company(); z.say('+33700000011', 'Salut c\'est Marc'); pass(HOUR);
   set(id, { inbound: 'all' }); db.run('UPDATE accounts SET inbound_since = ? WHERE id = ?', clock.now(), id); pass(MIN);
   z.say('+33700000011', 'Tu es là ?'); z.say('+33700000012', 'Bonjour, vous faites les cuisines ?'); await engine.tick(id);
   assert.deepEqual(db.all('SELECT phone FROM leads WHERE account_id = ?', id).map((l) => l.phone), ['+33700000012']);

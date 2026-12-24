@@ -17,7 +17,7 @@ agent.exemple.fr {
 
 ## Plusieurs clients
 
-Vous gérez l'agent de vos clients ? Réglages, « Équipe et espaces clients » : un espace par client, puis un lien d'invitation. Un membre voit les discussions et les chiffres de son espace. Un responsable peut aussi le régler. Votre nom, votre logo et vos couleurs se règlent au même endroit.
+Vous gérez l'agent de vos clients ? Réglages, « Équipe et espaces clients » : un espace par client, puis un lien d'invitation. Un lecteur voit les discussions et les chiffres de son espace. Un membre peut aussi répondre et rappeler. Un responsable règle tout. Votre nom, votre logo et vos couleurs se règlent au même endroit.
 
 `SIGNUPS=open` dans `.env` ouvre les inscriptions à tout le monde. Vous devenez responsable des données des autres : lisez [les règles](REGLES.md). Avec `ANTHROPIC_API_KEY` dans `.env`, c'est vous qui payez l'IA de tous les espaces.
 

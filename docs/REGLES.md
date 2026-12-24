@@ -18,7 +18,7 @@ Vérifié le 24 décembre 2026. Ce n'est pas un avis juridique : pour un cas par
 | Notre formulaire | Rien de plus : la case d'accord est dedans, la preuve est gardée |
 | Un formulaire de pub Meta ou Google | Le numéro ne suffit pas. Ajoutez dans le formulaire une phrase qui dit qu'on lui écrira sur WhatsApp, avec un assistant IA. L'app vous demande de le confirmer |
 | Un autre outil | La même phrase dans cet outil, et son texte envoyé avec la demande |
-| Elle vous écrit en premier | Vous pouvez répondre pendant 24 h. L'app ne la relance pas : elle passe dans « à rappeler ». Si elle prend un rendez-vous, elle reçoit les rappels de ce rendez-vous |
+| Elle vous écrit en premier | Vous pouvez répondre pendant 24 h. L'app ne la relance pas : elle passe dans « à rappeler ». Si elle prend un rendez-vous, elle reçoit les rappels de ce rendez-vous. Absente ? Elle passe aussi dans « à rappeler » |
 
 ### Un numéro neuf
 
@@ -49,7 +49,7 @@ Vous êtes responsable de ce que vous collectez (RGPD).
 - Dites dans votre politique de confidentialité que vous utilisez Zernio, WhatsApp (Meta) et Claude (Anthropic) : les messages passent par eux.
 - N'envoyez dans une discussion que des fichiers que vous avez le droit de montrer. Un avis ou un cas client demande l'accord du client. Le fichier est stocké chez Zernio, à une adresse que toute personne qui la connaît peut ouvrir.
 - Si vous reliez un CRM, il reçoit les noms, les numéros et les rendez-vous. Il compte dans votre politique de confidentialité.
-- Un membre invité voit toutes les discussions de son espace, et seulement celles-là.
+- Une personne invitée voit toutes les discussions de son espace, et seulement celles-là. Un lecteur ne peut rien écrire.
 - Effacez une personne qui le demande : dans la discussion, « Plus », puis « Effacer ses données ». Pensez aussi à Zernio et à votre agenda.
 - Après l'effacement d'une personne qui a dit stop, l'app garde seulement une empreinte de son numéro, pour ne jamais lui réécrire.
 

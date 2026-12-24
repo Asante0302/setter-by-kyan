@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync } from 'node:fs';
 import { config } from './config.js';
 import { local, label } from './slots.js';
+import { handText } from './profile.js';
 
 const RAW = readFileSync(new URL('./prompt.md', import.meta.url), 'utf8');
 export const ACTIONS = ['repondre', 'fixer', 'refus', 'stop', 'sans_appel', 'ecarter', 'passer'];
@@ -18,7 +19,7 @@ export function systemPrompt(p, { files = [], docs = [] } = {}) {
   const v = {
     ...p, tone: tu ? 'Tu la tutoies. Elle te vouvoie ? Tu passes au vouvoiement.' : 'Tu la vouvoies, toujours, même si un exemple ici tutoie.',
     you: tu ? 'tu' : 'vous', receive: tu ? 'recevras' : 'recevrez', to_you: tu ? 'te' : 'vous',
-    facts: p.facts || `- ${none}`, avoid: p.avoid || 'rien de plus', other: p.other || 'rien',
+    hand: handText(p), facts: p.facts || `- ${none}`, avoid: p.avoid || 'rien de plus', other: p.other || 'rien',
     style: p.style ? `\n# Sa façon d'écrire à imiter (le ton et les mots, pas les faits ; tes règles passent avant)\n${p.style}\n` : ' ',
     files: files.length ? files.map((f) => `- F${f.id} : ${f.name}. À envoyer quand : ${f.use_when}`).join('\n') : 'Aucun fichier.',
     docs: docs.length ? docs.map((d) => `## ${d.name}\n${d.text}`).join('\n\n') : 'Aucun document.',
@@ -26,7 +27,7 @@ export function systemPrompt(p, { files = [], docs = [] } = {}) {
   return RAW.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k] || none).replace(/\n +\n/g, '\n\n');
 }
 
-export const STOP = /^\W*(merci\W+)?(stop|stopp?ez|arr[êe]te[rz]?|d[ée]sabonne[rz]?([-\s]*moi)?|d[ée]sinscri\w*|unsubscribe)(\W+(merci|svp|stp|s['’]il (vous|te) pla[îi]t|please|tout))*\W*$|\bstop\s+(les\s+)?(messages?|pub|whatsapp)|(arr[êe]te[rz]?|cesse[rz]?)\s+(de\s+|d['’])(m['’]\s*|m\s+|me\s+)?([ée]crire|contacter|envoyer|harceler|relancer)|ne\s+(m['’]\s*|me\s+)(([ée]cri[st]|[ée]crive[zs])|(re)?contacte[zr]?|envoye[zr]?|relance[zr]?)\s+plus|ne\s+plus\s+(me\s+|m['’]\s*|[êe]tre\s+)(re)?(contact|[ée]cri|relanc|envoy)|(ne\s+)?veux\s+plus\s+([êe]tre\s+(re)?contact|recevoir)|laisse[rz]?[-\s]*moi\s+tranquille|(supprime|efface|retire)[rz]?[-\s]*(moi\b|mon\s+(num[ée]ro|contact)|mes\s+(donn[ée]es|coordonn[ée]es|infos))/i;
+export const STOP = /^\W*stop+\s*[,.!;:\n]|^\W*(merci\W+)?(stop|stopp?ez|arr[êe]te[rz]?|d[ée]sabonne[rz]?([-\s]*moi)?|d[ée]sinscri\w*|unsubscribe)(\W+(merci|svp|stp|s['’]il (vous|te) pla[îi]t|please|tout))*\W*$|\bstop\s+(les\s+)?(messages?|pub|whatsapp)|(arr[êe]te[rz]?|cesse[rz]?)\s+(de\s+|d['’])(m['’]\s*|m\s+|me\s+)?([ée]crire|contacter|envoyer|harceler|relancer)|ne\s+(m['’]\s*|me\s+)(([ée]cri[st]|[ée]crive[zs])|(re)?contacte[zr]?|envoye[zr]?|relance[zr]?)\s+(plus|pas(?!\s+(par|au|avant|le|la|les|tout|trop|demain|ce|cette|en|pendant|maintenant|aujourd)\b))|ne\s+plus\s+(me\s+|m['’]\s*|[êe]tre\s+)(re)?(contact|[ée]cri|relanc|envoy)|(ne\s+)?veux\s+plus\s+([êe]tre\s+(re)?contact|recevoir)|laisse[rz]?[-\s]*moi\s+tranquille|(supprime|efface|retire)[rz]?[-\s]*(moi\b|mon\s+(num[ée]ro|contact)|mes\s+(donn[ée]es|coordonn[ée]es|infos))/i;
 export const ASKS_AI = /\b(robots?|bots?|une machine(?! [àa])|chat ?bot|chat ?gpt|ia|i\.a\.?|intelligence artificielle|r[ée]ponses? automatiques?|messages? automatiques?|vrai(e)? (personne|humain)|humain)\b[^.!]*\?|\b(c['’]est|t['’]?es|tu es|vous [êe]tes|je parle [àa])\s+(bien\s+)?(un|une)\s+(robot|bot|ia|machine|humain|vraie personne)/i;
 const CLAIMS_HUMAN = /je (ne )?suis pas (du tout )?(un |une )?(robot|bot|ia|machine|assistant)|je suis (bien |vraiment )?(un humain|un [êe]tre humain|une vraie personne|une personne r[ée]elle|humaine?\b)/i;
 const DENIES = /\b(pas|aucune?|non|ni)\b[^.!?\n]*\b(robots?|bots?|ia|machine|assistante?|automatique)\b|\ben personne\b|\bun(e)? vrai(e)? (humain|personne)/i;

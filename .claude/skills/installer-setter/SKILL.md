@@ -37,7 +37,7 @@ Ensuite, elle allume l'agent elle-même et se met en premier prospect, avec son 
 
 ## Un client de plus
 
-Réglages, puis « Équipe et espaces clients » : un espace par client, avec son WhatsApp et son agenda. Invite le client comme membre : il voit ses discussions et ses chiffres, il ne règle rien.
+Réglages, puis « Équipe et espaces clients » : un espace par client, avec son WhatsApp et son agenda. Invite le client comme lecteur (il regarde) ou comme membre (il répond aussi). Il ne règle rien.
 
 ## Quand ça bloque
 

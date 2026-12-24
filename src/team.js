@@ -16,7 +16,7 @@ export const members = (accountId) => all('SELECT u.id, u.email, x.role FROM acc
 export function invite(accountId, role) {
   const t = token(24);
   run('DELETE FROM invites WHERE expires_at < ?', Date.now());
-  run('INSERT INTO invites VALUES (?, ?, ?, ?)', sha(t), accountId, role === 'owner' ? 'owner' : 'member', Date.now() + 7 * DAY);
+  run('INSERT INTO invites VALUES (?, ?, ?, ?)', sha(t), accountId, ['owner', 'member'].includes(role) ? role : 'reader', Date.now() + 7 * DAY);
   return t;
 }
 export const inviteOf = (t) => (t ? one('SELECT * FROM invites WHERE hash = ? AND expires_at > ?', sha(String(t)), Date.now()) : null);
@@ -24,11 +24,12 @@ export const inviteOf = (t) => (t ? one('SELECT * FROM invites WHERE hash = ? AN
 export const accept = (userId, t) => tx(() => {
   const i = inviteOf(t); if (!i) throw new Invalid('Cette invitation a expiré. Demandez-en une autre.');
   run('DELETE FROM invites WHERE hash = ?', i.hash);
-  run("INSERT INTO access VALUES (?, ?, ?) ON CONFLICT (user_id, account_id) DO UPDATE SET role = CASE WHEN role = 'owner' THEN role ELSE excluded.role END", userId, i.account_id, i.role);
+  run("INSERT INTO access VALUES (?, ?, ?) ON CONFLICT (user_id, account_id) DO UPDATE SET role = CASE WHEN role = 'owner' OR excluded.role = 'reader' THEN role ELSE excluded.role END", userId, i.account_id, i.role);
   return i.account_id;
 });
 export function removeMember(accountId, userId) {
   const role = accessOf(userId, accountId); if (!role) throw new Invalid('Cette personne n\'est pas dans l\'équipe.');
+  if (userId === adminId()) throw new Invalid('La personne qui a installé l\'app garde son accès.');
   if (role === 'owner' && one("SELECT count(*) AS n FROM access WHERE account_id = ? AND role = 'owner'", accountId).n < 2) throw new Invalid('Il faut garder au moins un responsable.');
   tx(() => { run('DELETE FROM access WHERE user_id = ? AND account_id = ?', userId, accountId); run('DELETE FROM sessions WHERE user_id = ? AND account_id = ?', userId, accountId); });
 }

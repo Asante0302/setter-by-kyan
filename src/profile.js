@@ -4,7 +4,7 @@ import { sha } from './crypto.js';
 export const EMPTY = {
   company: '', sender: '', host: '', role: 'fondateur', tone: 'vous', offer: '', audience: '', need: '',
   question: '', meeting: 'un appel de 30 minutes', facts: '', notForUs: '', other: '', avoid: '', style: '', proof: '', idea: '', words: '',
-  opening: '', origin: 'sur notre formulaire',
+  opening: '', hand: '', origin: 'sur notre formulaire',
   tz: 'Europe/Paris', prefix: '33', days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', breakStart: '12:00', breakEnd: '14:00',
   duration: 30, notice: 3, meet: true, dailyCap: 200, notifyUrl: '', notifyEmail: '', sayAi: false,
   warmup: true, newCap: 100,
@@ -14,7 +14,7 @@ export const EMPTY = {
   forms: false, formsConsent: '',
   niches: [],
 };
-const MAX = { company: 60, sender: 30, host: 30, role: 40, offer: 600, audience: 300, need: 60, question: 160, meeting: 80, facts: 4000, notForUs: 500, other: 300, avoid: 500, style: 800, proof: 200, idea: 200, words: 300, opening: 500, origin: 80, inboundText: 80, formsConsent: 500 };
+const MAX = { company: 60, sender: 30, host: 30, role: 40, offer: 600, audience: 300, need: 60, question: 160, meeting: 80, facts: 4000, notForUs: 500, other: 300, avoid: 500, style: 800, proof: 200, idea: 200, words: 300, opening: 500, hand: 200, origin: 80, inboundText: 80, formsConsent: 500 };
 const LONG = ['facts', 'offer', 'style', 'avoid', 'opening'];
 /** Ce qu'une fiche métier peut remplacer. Un champ vide garde le texte de la fiche générale. */
 export const NICHE = ['need', 'question', 'offer', 'audience', 'words', 'facts', 'proof', 'idea', 'notForUs', 'other', 'avoid', 'opening', 'origin'];
@@ -27,7 +27,7 @@ function text(k, raw) {
   if (v.length > MAX[k]) throw new Invalid(`Un texte est trop long (${MAX[k]} signes au plus).`);
   if (!LONG.includes(k)) v = v.replace(/\s+/g, ' ');
   if (/[{}]/.test(v)) throw new Invalid('Les accolades { } ne sont pas acceptées.');
-  if (['opening', 'idea', 'proof'].includes(k) && HUMAN.test(v)) throw new Invalid("L'agent ne peut pas dire qu'il est un humain.");
+  if (['opening', 'idea', 'proof', 'hand'].includes(k) && HUMAN.test(v)) throw new Invalid("L'agent ne peut pas dire qu'il est un humain.");
   if (k === 'opening') v = v.replace(/\n{3,}/g, '\n\n');
   return v;
 }
@@ -82,6 +82,8 @@ export function cleanProfile(input, old = EMPTY) {
   if (!p.host) p.host = p.sender;
   return p;
 }
+/** Ce que l'agent écrit quand il passe la main. */
+export const handText = (p) => p.hand || `Je préviens l'équipe, on ${p.tone === 'tu' ? 'te' : 'vous'} répond directement.`;
 export const missing = (p) => Object.entries(REQUIRED).filter(([k]) => !p[k]).map(([, v]) => v);
 
 const plain = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

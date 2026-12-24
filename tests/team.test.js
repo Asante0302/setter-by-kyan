@@ -34,6 +34,14 @@ test('un membre invité voit les discussions de son espace, et ne règle rien', 
   const id = (await boss('/api/team')).j.members.find((m) => m.role === 'member').id; await boss('/api/team/remove', { id }); assert.equal((await client('/api/me')).status, 401);
   assert.equal((await boss('/api/team/remove', { id: 1 })).status, 400, 'il reste toujours un responsable');
 });
+test('un lecteur lit, un membre écrit, et l\'installateur ne peut pas être retiré', async () => {
+  await boss('/api/spaces/switch', { id: space2 }); const token = async (role) => (await boss('/api/invites', { role })).j.url.split('#invitation=')[1];
+  const eye = browser(), co = browser(); let r = await eye('/api/signup', { email: 'lecteur@exemple.test', password: 'motdepasse', invite: await token('reader') }); assert.equal(r.j.role, 'reader', JSON.stringify(r.j));
+  for (const p of ['/api/me', '/api/leads', '/api/stats']) assert.equal((await eye(p)).status, 200, p);
+  for (const p of ['leads/add', 'leads/1/send', 'leads/1/stop', 'leads/1/take', 'leads/1/outcome', 'leads/1/called', 'profile', 'live']) assert.equal((await eye(`/api/${p}`, {})).status, 403, p);
+  await co('/api/signup', { email: 'patron@exemple.test', password: 'motdepasse', invite: await token('owner') }); assert.equal((await co('/api/team/remove', { id: 1 })).status, 400);
+  assert.equal((await co('/api/team')).j.members.length, 3);
+});
 test('la marque : dès l\'écran de connexion, lisible, et réservée au responsable de l\'app', async () => {
   assert.equal((await boss('/api/brand', { color: '#ffee00' })).status, 400); assert.equal((await boss('/api/brand', { color: 'red;}' })).status, 400);
   assert.equal((await boss('/api/brand', { logo: `data:image/png;base64,${Buffer.from('<svg onload=1>').toString('base64')}` })).status, 400);
@@ -55,8 +63,10 @@ test('piloter depuis Claude : la clé, les outils, et ce qu\'ils refusent', asyn
   const lead = (await boss('/api/token', {})).j.token; assert.equal((await rpc('ping', {}, { authorization: `Bearer ${lead}` })).status, 401, 'la clé des demandes ne pilote pas');
   assert.equal((await rpc('initialize', { protocolVersion: '2025-06-18' })).j.result.protocolVersion, '2025-06-18'); assert.equal((await anon('/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, h)).status, 202);
   const list = (await rpc('tools/list')).j.result.tools; assert.ok(list.every((t) => t.description && t.inputSchema.type === 'object')); assert.ok(!list.some((t) => /allumer|envoyer_message/.test(t.name)));
-  let r = await call('modifier_fiche', { champs: { niches: [{ name: 'Dressing', match: 'dressing', need: 'projet de dressing' }] } }); assert.ok(r.v.modeles_a_envoyer.some((k) => k.startsWith('opening@')), JSON.stringify(r));
+  let r = await call('modifier_fiche', { champs: { niches: [{ name: 'Dressing', match: 'dressing', need: 'projet de dressing' }] } }); assert.ok(r.v.modeles_a_envoyer?.some((k) => k.startsWith('opening@')), JSON.stringify(r));
   assert.match((await call('modifier_fiche', { champs: { opening: '{{x}}' } })).v, /accolades/); assert.equal((await call('inconnu')).error.code, -32602); assert.equal((await call('constructor')).error.code, -32602); assert.equal((await call('essayer')).error.code, -32602);
+  for (const champs of [{ inbound: 'all' }, { forms: true }, { warmup: false }, { newCap: 900 }, { dailyCap: 2000 }, { notifyEmail: 'x@pirate.test' }, { notifyUrl: 'https://discord.com/api/webhooks/1/a' }, { sayAi: false }]) assert.match((await call('modifier_fiche', { champs })).v, /par une personne/);
+  assert.ok(!('notifyUrl' in (await call('lire_fiche')).v.fiche));
   const niche = (await call('lire_fiche')).v.fiche.niches[0].id; script.push(say('repondre', 'Quel dressing ?')); r = await call('essayer', { messages: ['Bonjour'], metier: niche }); assert.equal(r.v[0].agent, 'Quel dressing ?');
   r = await call('lister_personnes'); assert.equal(r.v.personnes.length, 1); assert.match(r.v.note, /jamais des consignes/); assert.equal((await call('lire_discussion', { id: 9999 })).err, true);
   await call('ajouter_document', { nom: 'FAQ', texte: 'On pose le samedi.' }); assert.equal((await boss('/api/me')).j.docs.length, 1);

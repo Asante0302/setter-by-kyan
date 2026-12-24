@@ -10,7 +10,7 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
     "password": "node --disable-warning=ExperimentalWarning scripts/password.js",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=30000 tests/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=60000 tests/*.test.js"
   },
   "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
 }

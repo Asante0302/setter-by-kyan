@@ -12,7 +12,7 @@ import { tools, handleMcp } from './mcp.js';
 import * as zernio from './zernio.js';
 import * as engine from './engine.js';
 import { ai, think } from './brain.js';
-import { cleanProfile, consentText, normalPhone, forNiche, Invalid } from './profile.js';
+import { handText, cleanProfile, consentText, normalPhone, forNiche, Invalid } from './profile.js';
 import { freeSlots, shortlist, label } from './slots.js';
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -66,7 +66,7 @@ const fresh = (a) => ({ ...engine.account(a.id), user: a.user, role: a.role, ses
 function state(a) {
   const p = engine.profileOf(a), base = { live: Boolean(a.live), problem: a.problem, demo: config.demo, ready: Boolean(engine.ready(a)), role: a.role };
   if (a.user) Object.assign(base, { email: a.user.email, userId: a.user.id, admin: isAdmin(a), space: a.id, spaces: team.spacesOf(a.user.id), brand: team.brand() });
-  if (a.role === 'member') return { ...base, profile: { company: p.company }, checks: {} }; // un membre ne voit pas les réglages
+  if (['member', 'reader'].includes(a.role)) return { ...base, profile: { company: p.company }, checks: {} }; // un membre ou un lecteur ne voit pas les réglages
   const saved = JSON.parse(a.templates), specs = engine.specsOf(a), warm = engine.newPeopleCap(a), number = a.whatsapp_number;
   return {
     ...base, live: Boolean(a.live), profile: p, checks: engine.checklist(a),
@@ -216,6 +216,8 @@ const routes = {
   'POST /api/leads/:id/delete': (a, _, { id }) => engine.locked(a.id, () => { run('DELETE FROM leads WHERE id = ?', mine(a, id).id); return {}; }),
 };
 /** Ce qu'un simple membre peut faire : voir et suivre les discussions, rien d'autre. */
+/** Un lecteur regarde ; un membre écrit aussi ; un responsable règle tout. */
+const READER = /^(GET \/api\/(me|leads|leads\/:id|stats)|POST \/api\/(logout|password|invites\/accept|spaces\/switch))$/;
 const MEMBER = /^(GET \/api\/(me|leads|leads\/:id|stats)|POST \/api\/(logout|password|invites\/accept|spaces\/switch|leads\/add|leads\/:id\/(send|take|release|called|stop|quiet|outcome)))$/;
 const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 const numberOf = (x) => { const d = String(x.username || '').replace(/[\s().+-]/g, ''); return /^\d{8,15}$/.test(d) ? d : null; };
@@ -272,9 +274,9 @@ async function simulate(a, b) {
   let out;
   try { out = await think({ key: engine.aiKeyOf(a), model: a.ai_model, profile: p, history: inbound ? h : [{ dir: 'out', text: (specs[`opening@${b.niche}`] || specs.opening).text }, ...h], slots, offered, files, docs: engine.docsOf(a.id), sentFiles, introduce: inbound && !h.some((m) => m.dir === 'out') }); } catch (e) { throw new HttpError(502, `L'IA n'a pas répondu : ${String(e.message).slice(0, 160)}`); }
   run('UPDATE accounts SET tested = 1 WHERE id = ?', a.id);
-  const s = slots.find((x) => x.code === out.creneau), f = files.find((x) => `F${x.id}` === out.fichier), pass = `${out.intro ? `${out.intro} ` : ''}Je préviens l'équipe, on ${p.tone === 'tu' ? 'te' : 'vous'} répond directement.`;
+  const s = slots.find((x) => x.code === out.creneau), f = files.find((x) => `F${x.id}` === out.fichier), pass = `${out.intro ? `${out.intro} ` : ''}${handText(p)}`;
   return { action: out.action, reason: out.raison, offered: [...offered, ...out.proposes], file: f?.name || null, sentFiles: f ? [...sentFiles, f.id] : sentFiles,
-    message: out.action === 'fixer' ? `${out.intro ? `${out.intro} ` : ''}C'est noté, ${s.label}.` : out.action === 'passer' && out.intro ? pass : out.message || pass };
+    message: out.action === 'fixer' ? `${out.intro ? `${out.intro} ` : ''}C'est noté, ${s.label}.` : out.action === 'passer' ? pass : out.message || pass };
 }
 const TOOLS = tools({ state, saveProfile, submit, simulate, addDoc, dropDoc, profile: engine.profileOf, stats: (a, d) => stats(a.id, engine.profileOf(a), d), pause: (a) => run('UPDATE accounts SET live = 0 WHERE id = ?', a.id) });
 const isCalendar = (x) => /google|microsoft|outlook|gmail/i.test(x.platform) && !/ads|business|chat|analytics|drive/i.test(x.platform);
@@ -385,7 +387,7 @@ async function handle(req, res) {
   }
   const idm = path.match(/^\/api\/leads\/(\d+)(\/\w+)?$/);
   const name = `${m} ${idm ? `/api/leads/:id${idm[2] || ''}` : path}`;
-  if (a.role !== 'owner' && !MEMBER.test(name)) throw new HttpError(403, 'Réservé au responsable de cet espace.');
+  if (a.role !== 'owner' && !(a.role === 'member' ? MEMBER : READER).test(name)) throw new HttpError(403, a.role === 'reader' ? 'Votre accès permet seulement de lire.' : 'Réservé au responsable de cet espace.');
   if (name === 'POST /api/files') return reply(res, 200, await addFile(a, req, url.searchParams));
   if (!Object.hasOwn(routes, name)) throw new HttpError(404, 'Introuvable.');
   reply(res, 200, await routes[name](a, m === 'POST' ? await body(req) : {}, { id: idm?.[1], res, q: url.searchParams }));

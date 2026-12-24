@@ -24,7 +24,7 @@ ${ACCOUNTS('accounts')}
 -- Une personne peut avoir plusieurs espaces (un par client), un espace peut avoir plusieurs personnes.
 CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS access (user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
-  role TEXT NOT NULL CHECK (role IN ('owner', 'member')), PRIMARY KEY (user_id, account_id));
+  role TEXT NOT NULL CHECK (role IN ('owner', 'member', 'reader')), PRIMARY KEY (user_id, account_id));
 CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, role TEXT NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS oauth (state TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE, verifier TEXT NOT NULL, created_at INTEGER NOT NULL);
