@@ -1,0 +1,11 @@
+{
+  "name": "setter",
+  "displayName": "Setter by Kyan",
+  "description": "Un agent WhatsApp qui répond à vos demandes et cale les rendez-vous. Trois skills : démarrer, essayer, régler.",
+  "version": "0.3.0",
+  "author": { "name": "Kyan Brew-Smith", "url": "https://github.com/Asante0302" },
+  "homepage": "https://github.com/Asante0302/setter-by-kyan",
+  "repository": "https://github.com/Asante0302/setter-by-kyan",
+  "license": "MIT",
+  "keywords": ["whatsapp", "rendez-vous", "setter", "prospects", "zernio"]
+}

@@ -10,7 +10,7 @@
 
 1. Quelqu'un remplit votre formulaire et coche la case d'accord.
 2. L'agent lui écrit sur WhatsApp une à trois minutes plus tard.
-3. Il pose une seule question, puis propose un créneau libre de votre agenda.
+3. Il demande ce qui la gêne, puis propose un créneau libre de votre agenda, jusqu'à 60 jours à l'avance.
 4. La personne dit oui : le rendez-vous est posé dans l'agenda, puis confirmé.
 5. Pas de réponse, un refus, une plainte ? La personne arrive dans votre liste « à rappeler », avec la raison.
 
@@ -31,48 +31,47 @@ Et aussi :
 | Relier votre CRM | Il reçoit chaque événement, et il peut renvoyer « venu », « absent », « signé » |
 | Gérer plusieurs clients | Un espace par client, des invitations, votre nom, votre logo et vos couleurs |
 
-## Le piloter depuis Claude
+## L'installer en une ligne
 
-Dans les réglages, « Piloter depuis Claude » donne une commande à coller dans [Claude Code](https://claude.com/claude-code). Vous pouvez alors dire « analyse mes discussions du mois » ou « crée une fiche pour ma niche ». Claude lit et règle ce que l'agent dit. Il n'écrit à aucun prospect, n'allume pas l'agent et ne change pas à qui il écrit ni où partent les alertes : cela se fait dans l'app.
-
-Deux skills sont dans ce dépôt, Claude Code les trouve quand vous l'ouvrez dans ce dossier :
-
-- `installer-setter` vous guide de l'installation au premier rendez-vous ;
-- `regler-setter` écrit vos fiches, essaie l'agent et lit vos chiffres.
-
-## Essayer sans rien brancher
-
-Il faut [Node.js](https://nodejs.org) 22.13 ou plus.
+Il vous faut [Claude Code](https://claude.com/claude-code) et [Node.js](https://nodejs.org) 22.13 ou plus. Copiez cette ligne dans le Terminal (Mac, Linux) ou dans PowerShell (Windows) :
 
 ```
-npm install
-npm run demo
+claude plugin install setter --marketplace Asante0302/setter-by-kyan; claude "/setter:demarrer"
 ```
 
-Ouvrez http://127.0.0.1:3000 et cliquez sur « Se connecter ». Les prospects, WhatsApp et l'IA sont faux.
+Claude vous pose les questions une par une, installe l'app, remplit votre fiche, vous fait essayer l'agent, puis vous guide pour brancher WhatsApp. Vous arrêtez quand vous voulez : il reprend où vous en étiez.
 
-## L'installer pour de vrai
+Déjà dans Claude Code ? Tapez `/plugin install setter --marketplace Asante0302/setter-by-kyan`, puis `/setter:demarrer`.
 
-```
-npm install
-npm start
-```
+| La skill | Ce qu'elle fait |
+|---|---|
+| `/setter:demarrer` | Les questions, l'installation, les connexions, jusqu'au premier message |
+| `/setter:essayer` | Vous jouez le client, l'agent répond. Rien à brancher, rien ne part |
+| `/setter:regler` | Écrit vos fiches, essaie l'agent et lit vos chiffres |
 
-Ouvrez http://127.0.0.1:3000, puis suivez les étapes à l'écran :
+Claude règle ce que l'agent dit. Il n'écrit à aucun prospect, n'allume pas l'agent et ne change pas à qui il écrit ni où partent les alertes : cela, vous le faites dans l'app. L'agent est sur un serveur ? Réglages, « Piloter depuis Claude » donne la commande pour le relier.
+
+Pour mettre à jour : `claude plugin update setter@setter-by-kyan`, puis `/setter:demarrer`. Vos données ne bougent pas.
+
+## Les 7 étapes de l'écran
 
 | Étape | Ce que vous faites | Il vous faut |
 |---|---|---|
-| 1. Zernio | Un clic, puis « Authorize » | Un compte [Zernio](https://zernio.com) (2 comptes reliés gratuits) |
-| 2. WhatsApp et agenda | Vous les choisissez dans la liste | L'application WhatsApp **Business** pour garder votre numéro |
-| 3. Votre fiche | Vous décrivez votre entreprise | 5 minutes |
-| 4. L'IA | Vous collez une clé | Une clé [Claude](https://platform.claude.com/settings/keys) |
-| 5. L'essai | Vous jouez le client | Rien ne part |
+| 1. Votre fiche | Vous décrivez votre entreprise, ou Claude le fait avec vous | 5 minutes |
+| 2. L'IA | Vous collez une clé | Une clé [Claude](https://platform.claude.com/settings/keys) |
+| 3. L'essai | Vous jouez le client | Rien ne part |
+| 4. Zernio | Un clic, puis « Authorize » | Un compte [Zernio](https://zernio.com) (2 comptes reliés gratuits) |
+| 5. WhatsApp et agenda | Vous les choisissez dans la liste | L'application WhatsApp **Business** pour garder votre numéro |
 | 6. Les messages | WhatsApp relit vos modèles | 24 h au plus |
 | 7. Les demandes | Vous copiez le lien du formulaire | Une pub, un site, une bio |
 
 Il n'y a pas de webhook à régler : l'app va lire les réponses toute seule.
 
 **L'ordinateur doit rester allumé** pour que l'agent réponde. Pour qu'il tourne tout le temps et que votre formulaire s'ouvre depuis internet, mettez-le [sur un serveur](docs/EN-LIGNE.md).
+
+## Sans Claude Code
+
+Téléchargez le dossier, puis lancez `npm install` et `npm start`. L'app s'ouvre sur http://127.0.0.1:3000. Pour une démo avec de faux prospects : `npm run demo`.
 
 ## Ce que ça coûte
 
@@ -89,9 +88,10 @@ Lisez [les règles](docs/REGLES.md) avant d'allumer l'agent. En bref :
 
 ## Ce qu'il faut savoir
 
-- Version 0.2. Les essais automatiques passent avec un faux Zernio. **Aucun vrai numéro WhatsApp n'a encore été branché** : commencez avec votre propre téléphone.
+- Version 0.3. Les essais automatiques passent avec un faux Zernio. **Aucun vrai numéro WhatsApp n'a encore été branché** : commencez avec votre propre téléphone.
 - L'app passe par la voie officielle de WhatsApp, pas par un QR code détourné. Après 24 h de silence, seul un modèle accepté peut partir.
 - Pour recevoir les alertes par mail, Zernio demande un moyen de paiement.
+- L'installation en une ligne est essayée sur Linux. Sur Mac et Windows, dites-nous si quelque chose bloque.
 - Pas d'agenda Apple : Google ou Outlook.
 - Vous venez de la 0.1 ? Vos données restent. Reconnectez-vous, puis rebranchez Zernio pour utiliser les fichiers et les formulaires de pub.
 - L'agent parle français.
@@ -100,7 +100,7 @@ Lisez [les règles](docs/REGLES.md) avant d'allumer l'agent. En bref :
 
 ## Pour modifier
 
-`npm test` lance les essais. Les consignes de l'agent sont dans [`src/prompt.md`](src/prompt.md). `node scripts/scenarios.js` rejoue 26 conversations avec la vraie IA (il faut `ANTHROPIC_API_KEY`).
+`npm test` lance les essais. Les consignes de l'agent sont dans [`src/prompt.md`](src/prompt.md). `node scripts/scenarios.js` rejoue 29 conversations avec la vraie IA (avec `ANTHROPIC_API_KEY`, ou `AI_CLI=1` pour passer par Claude Code).
 
 ## Licence
 

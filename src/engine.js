@@ -7,7 +7,7 @@ import { config } from './config.js';
 import * as zernio from './zernio.js';
 import { think, STOP, ASKS_AI, truth } from './brain.js';
 import { notify, emit, flushHooks } from './out.js';
-import { freeSlots, shortlist, label, whenText, followupTime, local } from './slots.js';
+import { freeSlots, slotsFor, label, whenText, followupTime, local, NEAR } from './slots.js';
 import { handText, EMPTY, templateSpecs, missing, normalPhone, pickNiche, forNiche, Invalid } from './profile.js';
 
 export const profileOf = (a) => ({ ...EMPTY, ...JSON.parse(a.profile) });
@@ -212,11 +212,11 @@ async function reply(a, l) {
     return askCall(l, "A écrit il y a plus de 24 h sans réponse : WhatsApp ne permet plus de lui répondre librement.");
   }
   if (l.replies >= MAX_REPLIES || used(a.id, p).ai >= MAX_AI_DAY) return handOver(a, l, 'La discussion est trop longue pour l\'agent.');
-  let slots, out;
+  let slots, dates, out;
   try {
-    slots = shortlist(await freeSlots(a, p, { ignoreLead: l.id }));
     const past = history(l.id);
-    out = await think({ key: aiKeyOf(a), model: a.ai_model, profile: p, history: past, slots, offered: JSON.parse(l.offered), booking, lead: l, files, docs: docsOf(a.id), sentFiles: JSON.parse(l.files), introduce: isInbound(l) && !past.some((m) => m.dir === 'out') });
+    ({ slots, dates } = await slotsFor(a, p, past, { ignoreLead: l.id, offered: JSON.parse(l.offered) }));
+    out = await think({ key: aiKeyOf(a), model: a.ai_model, profile: p, history: past, slots, dates, offered: JSON.parse(l.offered), booking, lead: l, files, docs: docsOf(a.id), sentFiles: JSON.parse(l.files), introduce: isInbound(l) && !past.some((m) => m.dir === 'out') });
     count(a.id, p, 'ai', out.calls);
   } catch (e) {
     count(a.id, p, 'ai');
@@ -249,13 +249,13 @@ async function reply(a, l) {
 }
 /** L'agenda d'abord, le message ensuite : on n'annonce jamais un rendez-vous qui n'existe pas. */
 async function book(a, l, slot, old, intro) {
-  const p = profileOf(a), all_ = await freeSlots(a, p, { ignoreLead: l.id });
-  if (!all_.some((s) => s.start === slot.start)) return slotGone(a, l, all_, intro);
+  const p = profileOf(a), all_ = await freeSlots(a, p, { ignoreLead: l.id, ahead: Math.max(NEAR, Math.ceil((slot.start - clock.now()) / DAY) + 7) });
+  if (!all_.some((s) => s.start === slot.start)) return slotGone(a, l, slot, all_, intro);
   let id;
   try {
     if (old && old.start_at === slot.start) return send(a, l, { text: `${intro}C'est toujours bon pour ${label(slot.start, p.tz)}.`, action: 'fixer' });
     id = Number(run('INSERT INTO bookings (account_id, lead_id, start_at, end_at, calendar_id) VALUES (?, ?, ?, ?, ?)', a.id, l.id, slot.start, slot.end, a.calendar_id).lastInsertRowid);
-  } catch { return slotGone(a, l, all_, intro); }
+  } catch { return slotGone(a, l, slot, all_, intro); }
   if (a.calendar_id) {
     try {
       const ev = await zernio.createEvent(a.id, {
@@ -279,8 +279,8 @@ async function book(a, l, slot, old, intro) {
   emit(a.id, old ? 'booking.moved' : 'booking.created', l.id, { booking: { start: new Date(slot.start).toISOString(), end: new Date(slot.end).toISOString() } });
   await send(a, l, { text: `${intro}C'est noté, ${label(slot.start, p.tz)}.${l.email && a.calendar_id ? ` L'invitation part sur ${l.email}. C'est la bonne adresse ?` : ''}`, action: 'fixer' });
 }
-async function slotGone(a, l, slots, intro) {
-  const p = profileOf(a), n = slots[0];
+async function slotGone(a, l, lost, slots, intro) {
+  const p = profileOf(a), n = slots.toSorted((x, y) => Math.abs(x.start - lost.start) - Math.abs(y.start - lost.start))[0]; // le plus proche de celui qu'elle voulait
   if (!n) return handOver(a, l, 'Plus aucun créneau libre.');
   await send(a, l, { text: `${intro}Mince, ce créneau vient de partir. ${n.label.replace(/^./, (c) => c.toUpperCase())}, ça ${p.tone === 'tu' ? "t'" : 'vous '}irait ?`, action: 'repondre' });
   run('UPDATE leads SET offered = ? WHERE id = ?', JSON.stringify([...JSON.parse(l.offered), n.code]), l.id);

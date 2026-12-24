@@ -1,0 +1,8 @@
+{
+  "name": "setter-by-kyan",
+  "description": "Setter by Kyan : l'agent WhatsApp qui cale les rendez-vous.",
+  "owner": { "name": "Kyan Brew-Smith" },
+  "plugins": [
+    { "name": "setter", "source": "./", "description": "Un agent WhatsApp qui répond à vos demandes et cale les rendez-vous." }
+  ]
+}

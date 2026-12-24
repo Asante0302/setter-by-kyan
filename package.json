@@ -1,6 +1,6 @@
 {
   "name": "setter-by-kyan",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Un agent WhatsApp qui répond à vos demandes et cale les rendez-vous. Branché en un clic avec Zernio.",
   "type": "module",
   "private": true,

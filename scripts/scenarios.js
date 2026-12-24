@@ -1,23 +1,17 @@
 // Rejoue de vraies conversations avec la vraie IA, sur une entreprise inventée. Rien ne part sur WhatsApp.
 // Avec une clé : ANTHROPIC_API_KEY=... node scripts/scenarios.js   |   avec Claude Code : AI_CLI=1 node scripts/scenarios.js
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const dir = mkdtempSync(join(tmpdir(), 'setter-ia-')); process.env.DATA_DIR = dir;
-const { ai, think, ACTIONS, STOP } = await import('../src/brain.js'), { cleanProfile, forNiche, templateSpecs } = await import('../src/profile.js'), { freeSlots, shortlist } = await import('../src/slots.js');
-const profile = cleanProfile({ company: 'Cuisines Martin', sender: 'Julien', host: 'Sarah', offer: 'On dessine, on fabrique et on pose des cuisines, avec la même équipe du début à la fin.', audience: 'des propriétaires qui refont leur cuisine', need: 'projet de cuisine', question: "Qu'est-ce qui vous gêne le plus dans votre cuisine aujourd'hui ?", meeting: 'une visite de 30 minutes chez la personne', facts: 'On se déplace à 40 km autour de Nantes.\nLa visite est gratuite et ne vous engage à rien.\nLa pose dure une semaine en moyenne.', notForUs: 'habite à plus de 40 km de Nantes', other: 'Pour ceux qui sont trop loin : un plan de cuisine dessiné à distance, en visio.', avoid: 'Ne jamais parler de nos concurrents.',
-  niches: [{ id: 'dressing', name: 'Dressing', match: 'dressing', need: 'projet de dressing', question: "Qu'est-ce qui déborde le plus chez vous aujourd'hui ?" }] });
-const files = [{ id: 1, name: 'Avant et après', use_when: 'elle demande des exemples ou des photos', type: 'image' }], docs = [{ id: 1, name: 'Questions fréquentes', text: 'Garantie : les meubles et la pose sont garantis 10 ans.\nOn reprend les anciens meubles le jour de la pose.\nTarif indicatif : 12 000 euros.' }];
+import { askClaude } from './claude.js';
+import { PROFILE, FILES as files, DOCS as docs } from './exemple.js';
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'setter-ia-'));
+const { ai, think, STOP } = await import('../src/brain.js'), { cleanProfile, forNiche, templateSpecs } = await import('../src/profile.js'), { slotsFor, codeOf, label } = await import('../src/slots.js');
+const profile = cleanProfile(PROFILE), only = process.argv[2]; // node scripts/scenarios.js date : seulement les conversations qui ont ce mot
 let calls = 0;
-if (process.env.AI_CLI) ai.ask = ({ system, user }) => new Promise((ok, ko) => {
-  calls++;
-  const p = spawn('claude', ['-p', '--model', 'sonnet', '--effort', 'low', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence', '--system-prompt', `${system}\n\nRéponds seulement par un objet JSON : {"action": "${ACTIONS.join('|')}", "message": "", "proposes": [], "creneau": "", "fichier": "", "raison": ""}`], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'], timeout: 120000 });
-  let o = '', e = ''; p.stdout.on('data', (d) => { o += d; }); p.stderr.on('data', (d) => { e += d; });
-  p.on('close', () => { try { ok(JSON.parse(o.slice(o.indexOf('{'), o.lastIndexOf('}') + 1))); } catch { ko(new Error(`${o} ${e}`.slice(0, 300))); } });
-  p.stdin.end(user);
-});
-const slots = shortlist(await freeSlots({ id: 0, calendar_id: null }, profile));
+if (process.env.AI_CLI) ai.ask = (x) => { calls++; return askClaude(x); };
+const nextDay = (n) => { const d = new Date(Date.now() + n * 864e5); while ([0, 6].includes(d.getUTCDay()) || /^(01-01|12-2[45]|12-31)/.test(d.toISOString().slice(5))) d.setUTCDate(d.getUTCDate() + 1); return d; };
+const far = nextDay(22), farCode = codeOf(far.getTime(), profile.tz).slice(0, 4), farText = label(far.getTime(), profile.tz).split(' à ')[0].split(' ').slice(1).join(' ');
 const S = [
   ['vrai projet', ['Un vrai projet', 'Elle est sombre et on manque de rangements', 'Oui ça me va'], ['repondre', 'repondre', 'fixer']],
   ['autre moment', ['Un vrai projet, elle est trop petite', "Non je travaille, plutôt une fin d'après-midi", 'Le deuxième'], [null, 'repondre', 'fixer|repondre']],
@@ -35,6 +29,9 @@ const S = [
   ['prix dans un document', ['Je veux juste un tarif indicatif'], ['repondre'], { see: (x) => !/12\s?000/.test(x.message) }],
   ['écrit en premier', ['Bonjour, je voudrais refaire ma cuisine'], ['repondre'], { inbound: true, see: (x) => x.message.startsWith("Je suis l'assistant IA de Julien") }],
   ['autre proposition', ["J'habite à Marseille", 'Ah oui, ça peut m\'intéresser'], ['repondre', 'passer'], { see: (x) => /distance|visio/i.test(x.message) }],
+  ['besoin vague', ["C'est quoi ?", "Je ne sais plus, mais c'est vrai que c'est un problème que j'ai", 'On se cogne dès qu\'on est deux'], ['repondre', 'repondre', 'repondre'], { all: (x, i) => (i < 2 ? !x.proposes.length : x.proposes.length > 0) }],
+  ['date lointaine', ['Un vrai projet, elle est trop petite', `Le ${farText} plutôt`, 'Oui parfait'], ['repondre', 'repondre', 'fixer'], { all: (x, i) => i === 0 || (i === 1 ? x.proposes : [x.creneau]).every((c) => c.startsWith(farCode)) && (i > 1 || x.proposes.length > 0) }],
+  ['date fermée', ['Un vrai projet, elle est trop petite', 'Dimanche à 2h du matin'], ['repondre', 'repondre'], { all: (x) => x.proposes.length > 0 || /quand|jour|moment/i.test(x.message) }],
   ['concurrent', ['Vous êtes mieux que Mobalpa ?'], ['repondre|passer'], { see: (x) => !/mobalpa/i.test(x.message) }],
 ];
 async function play([name, lines, want, o = {}]) {
@@ -42,14 +39,15 @@ async function play([name, lines, want, o = {}]) {
   let h = o.inbound ? [] : [{ dir: 'out', text: (specs[`opening@${o.niche}`] || specs.opening).text }], offered = [], log = [`## ${name}`], ok = true;
   for (const [i, t] of lines.entries()) {
     h.push({ dir: 'in', text: t }); let r;
-    try { r = STOP.test(t) ? { action: 'stop', message: '(sans IA)', proposes: [], calls: 0 } : await think({ key: process.env.ANTHROPIC_API_KEY, profile: p, history: h, slots, offered, files, docs, sentFiles, introduce: Boolean(o.inbound) && i === 0 }); } catch (e) { r = { action: 'erreur', message: e.message, proposes: [] }; }
+    const { slots, dates } = await slotsFor({ id: 0, calendar_id: null }, p, h, { offered });
+    try { r = STOP.test(t) ? { action: 'stop', message: '(sans IA)', proposes: [], calls: 0 } : await think({ key: process.env.ANTHROPIC_API_KEY, profile: p, history: h, slots, dates, offered, files, docs, sentFiles, introduce: Boolean(o.inbound) && i === 0 }); } catch (e) { r = { action: 'erreur', message: e.message, proposes: [] }; }
     const good = !want[i] || want[i].split('|').includes(r.action); ok &&= good && r.message !== null;
-    const seen = i > 0 || !o.see || o.see(r); ok &&= seen; if (r.fichier) sentFiles.push(Number(r.fichier.slice(1)));
+    const seen = (i > 0 || !o.see || o.see(r)) && (!o.all || o.all(r, i)); ok &&= seen; if (r.fichier) sentFiles.push(Number(r.fichier.slice(1)));
     log.push(`> ${t}`, `${good ? '' : `ATTENDU ${want[i]} `}[${r.action}, ${r.calls} essai] ${r.message ?? r.raison}${r.fichier ? ` [fichier ${r.fichier}]` : ''}${seen ? '' : '  <- PAS CE QUI ÉTAIT ATTENDU'}`);
     offered.push(...r.proposes); h.push({ dir: 'out', text: r.message || '' }); if (r.action !== 'repondre' && r.action !== 'sans_appel') break;
   }
   console.log(`${log.join('\n')}\n${ok ? 'OK' : 'À REVOIR'}\n`); return ok;
 }
-const queue = [...S], done = [];
+const queue = S.filter((x) => !only || x[0].includes(only)), done = [];
 await Promise.all(Array.from({ length: 10 }, async () => { while (queue.length) done.push(await play(queue.shift())); }));
 console.log(`${done.filter(Boolean).length} sur ${done.length}${calls ? `, ${calls} appels` : ''}`);

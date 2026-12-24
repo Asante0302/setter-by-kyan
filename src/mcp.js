@@ -36,7 +36,7 @@ export async function handleMcp(a, msg, list) {
   const id = msg.id, ok = (result) => ({ jsonrpc: '2.0', id, result }), no = (code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
   if (msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return no(-32600, 'Invalid Request');
   if (id === undefined) return null; // une notification : rien à répondre
-  if (msg.method === 'initialize') return ok({ protocolVersion: VERSIONS.includes(msg.params?.protocolVersion) ? msg.params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'setter-by-kyan', version: '0.2.0' }, instructions: "Règle et analyse un agent WhatsApp qui cale des rendez-vous. Commence par `etat` et `lire_fiche`. Essaie toujours avec `essayer` après un changement. N'invente jamais un fait, un chiffre ou un avis client dans la fiche : demande-le à la personne." });
+  if (msg.method === 'initialize') return ok({ protocolVersion: VERSIONS.includes(msg.params?.protocolVersion) ? msg.params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'setter-by-kyan', version: '0.3.0' }, instructions: "Règle et analyse un agent WhatsApp qui cale des rendez-vous. Commence par `etat` et `lire_fiche`. Essaie toujours avec `essayer` après un changement. N'invente jamais un fait, un chiffre ou un avis client dans la fiche : demande-le à la personne." });
   if (msg.method === 'ping') return ok({});
   if (msg.method === 'tools/list') return ok({ tools: Object.entries(list).map(([name, t]) => ({ name, description: t.d, inputSchema: t.s, annotations: t.a })) });
   if (msg.method === 'tools/call') {

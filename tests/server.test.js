@@ -67,3 +67,10 @@ test('les portes : session, origine, format, essais répétés', async () => {
   let r; for (let i = 0; i < 20; i++) r = await anon('/api/login', { email: 'a@exemple.test', password: 'faux-faux' }); assert.equal(r.status, 429);
 });
 test('déconnecter Zernio éteint l\'agent et rend l\'accès', async () => { const r = await one('/api/zernio/disconnect', {}); assert.equal(r.j.live, false); assert.equal(r.j.checks.zernio, false); assert.equal(z.revoked, 1); });
+
+test("un onglet n'écrase pas ce qu'un autre a changé, et l'écran sait qu'il doit se relire", async () => {
+  const was = (await one('/api/me')).j, rev = (await one('/api/leads')).j.rev; assert.equal(rev, was.rev);
+  assert.equal((await one('/api/profile', { other: 'un guide', seen: { other: was.profile.other } })).status, 200); assert.notEqual((await one('/api/leads')).j.rev, rev);
+  const r = await one('/api/profile', { other: 'autre chose', seen: { other: was.profile.other } }); assert.equal(r.status, 409); assert.match(r.j.error, /changé ailleurs/); assert.equal((await one('/api/me')).j.profile.other, 'un guide');
+  assert.equal((await one('/api/profile', { days: [1, 2], seen: { days: JSON.stringify(was.profile.days) } })).status, 200); assert.equal((await one('/api/profile', { days: was.profile.days, other: '' })).status, 200);
+});

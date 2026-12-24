@@ -148,3 +148,4 @@ nav .name,nav .power{display:none}.switch{display:flex;justify-content:space-bet
 #toast{bottom:5rem}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (pointer:coarse),(max-width:1023px){.call .tel{display:inline-flex;align-items:center;min-height:44px}}

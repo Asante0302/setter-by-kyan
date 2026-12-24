@@ -59,3 +59,11 @@ test('les jours fériés français', async () => {
   for (const d of [[2026, 12, 25], [2027, 3, 29], [2027, 5, 6], [2027, 5, 17], [2028, 4, 17]]) assert.ok(holiday(...d), d.join('-'));
   for (const d of [[2026, 12, 24], [2027, 3, 28], [2027, 5, 7]]) assert.ok(!holiday(...d), d.join('-'));
 });
+test("« c'est noté » est réservé à un rendez-vous accepté", () => {
+  for (const m of ["C'est noté, à bientôt.", "Parfait, c'est bien noté."]) { assert.ok(check(say('repondre', m), ctx()).some((x) => /c'est noté/.test(x)), m); assert.deepEqual(check({ ...say('repondre', m), booked: true }, ctx()), []); }
+  assert.deepEqual(check(say('sans_appel', "C'est noté, on reste ici. Qu'est-ce qui vous gêne le plus ?"), ctx()), []);
+});
+test('« vous êtes » n\'est pas un tutoiement', () => {
+  for (const m of ['Pas de souci, vous êtes déjà servi. Bonne pose à vous.', 'Vous êtes à Marseille, vous restez sur place ?']) assert.deepEqual(check(say('repondre', m), ctx()), [], m);
+  for (const m of ['Tu veux venir ?', 'Et ton projet ?', 'Tes meubles sont vieux ?']) assert.ok(check(say('repondre', m), ctx()).includes('tu la tutoies'), m);
+});

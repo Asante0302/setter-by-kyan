@@ -1,8 +1,8 @@
 // L'IA écrit, le code vérifie. Rien ne part sans passer par check().
-import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync } from 'node:fs';
 import { config } from './config.js';
 import { local, label } from './slots.js';
+import { clock } from './clock.js';
 import { handText } from './profile.js';
 
 const RAW = readFileSync(new URL('./prompt.md', import.meta.url), 'utf8');
@@ -56,8 +56,9 @@ export function check(out, { profile, slots, offered, lastIn, files = [], sentFi
     else if (sentFiles.includes(Number(out.fichier.slice(1)))) f.push('ce fichier est déjà envoyé');
     if (!['repondre', 'sans_appel'].includes(out.action)) f.push("un fichier part seulement avec l'action `repondre`");
   } else if (/ci-joint|en pi[èe]ce jointe|je (vous|te) (l['’])?envoie (le|la|les|un|une|ça)|voici (le|la|un|une) (document|pdf|vid[ée]o|fichier|vocal)/i.test(m)) f.push('tu annonces un fichier sans donner son code dans `fichier`');
-  if (profile.tone !== 'tu' && /\b(tu|toi|ton|tes|t['’]as)\b/i.test(m)) f.push('tu la tutoies');
+  if (profile.tone !== 'tu' && /(?<!\p{L})(tu|toi|ton|tes|t['’]as)(?!\p{L})/iu.test(m)) f.push('tu la tutoies');
   if (/rendez-vous (est )?(confirm|pris|cal[ée]|not[ée])|c['’]est (not[ée]|cal[ée]|r[ée]serv[ée]) pour/i.test(m) && out.action !== 'fixer') f.push("tu annonces un rendez-vous que l'agenda n'a pas confirmé");
+  if (out.action === 'repondre' && !out.booked && /c['’]est (bien |tout )?(not[ée]|cal[ée]|r[ée]serv[ée]|confirm[ée])/i.test(m)) f.push("« c'est noté » laisse croire que le rendez-vous est pris : garde ces mots pour l'action `fixer`");
   const proposed = out.proposes || [];
   if (proposed.some((c) => !byCode.has(c))) f.push("tu proposes un créneau qui n'est pas dans la liste");
   if (out.action === 'repondre' || out.action === 'sans_appel') {
@@ -76,11 +77,12 @@ function sameHour(text, slot, tz) {
   return new RegExp(`\\b0?${l.h}\\s?(h|:|heures?)\\s?${l.min ? m : '(00)?'}(?!\\d)`, 'i').test(text);
 }
 
+// Chargé seulement quand il sert : l'essai depuis Claude Code marche ainsi sans rien installer.
+const client = async (o) => new (await import('@anthropic-ai/sdk')).default(o);
 export const ai = {
   /** Remplaçable dans les essais et dans la démo. */
   async ask({ key, model, system, user }) {
-    const client = new Anthropic({ apiKey: key, timeout: 60000 });
-    const r = await client.beta.messages.create({
+    const r = await (await client({ apiKey: key, timeout: 60000 })).beta.messages.create({
       model: model || config.model, max_tokens: 4000,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: user }],
@@ -92,19 +94,20 @@ export const ai = {
     return JSON.parse(r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
   },
   async test(key, model) {
-    const client = new Anthropic({ apiKey: key, timeout: 20000, maxRetries: 0 });
-    await client.models.retrieve(model || config.model);
+    await (await client({ apiKey: key, timeout: 20000, maxRetries: 0 })).models.retrieve(model || config.model);
   },
 };
 
 /** introduce = c'est elle qui a écrit en premier, sans passer par un formulaire : le premier message dit que c'est une IA. */
-export async function think({ key, model, profile, history, slots, offered, booking, lead, files = [], docs = [], sentFiles = [], introduce = false }) {
+export async function think({ key, model, profile, history, slots, dates = [], offered, booking, lead, files = [], docs = [], sentFiles = [], introduce = false }) {
   const lastOut = history.findLastIndex((m) => m.dir === 'out');
   const lastIn = history.slice(lastOut + 1).map((m) => m.text).join('\n');
   const talk = history.slice(-40).map((m) => ({ qui: m.dir === 'in' ? 'la personne' : 'nous', texte: m.text.slice(0, 1500) }));
   const base = [
+    `Nous sommes le ${label(clock.now(), profile.tz)}.`,
     '# Les créneaux libres', slots.length ? slots.map((s) => `- ${s.code} : ${s.label}`).join('\n') : 'Aucun pour le moment. Si elle veut un rendez-vous, action `passer`.',
     offered.length ? `Déjà proposés dans cette discussion : ${offered.join(', ')}` : 'Aucun créneau proposé pour le moment.',
+    dates.length ? `# Les dates qu'elle a écrites (à toi de lire si elle les veut ou les refuse)\n${dates.map((d) => `- ${d}`).join('\n')}` : '',
     booking ? `# Rendez-vous déjà calé\n${label(booking.start_at, profile.tz)}` : '',
     files.length && sentFiles.length ? `# Fichiers déjà envoyés\n${sentFiles.map((x) => `F${x}`).join(', ')}` : '',
     profile.nicheName ? `# Sa demande concerne\n${profile.nicheName}` : '',

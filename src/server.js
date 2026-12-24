@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { one, all, run, tx } from './db.js';
 import { token, sha, hashPassword, checkPassword, seal, open } from './crypto.js';
@@ -13,7 +14,7 @@ import * as zernio from './zernio.js';
 import * as engine from './engine.js';
 import { ai, think } from './brain.js';
 import { handText, cleanProfile, consentText, normalPhone, forNiche, Invalid } from './profile.js';
-import { freeSlots, shortlist, label } from './slots.js';
+import { slotsFor, label } from './slots.js';
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const secure = config.publicUrl.startsWith('https://');
@@ -63,8 +64,10 @@ const isAdmin = (a) => a.user?.id === team.adminId();
 const fresh = (a) => ({ ...engine.account(a.id), user: a.user, role: a.role, session: a.session });
 
 /* ---------- Ce que l'écran voit (jamais une clé) ---------- */
+/** Change quand un réglage change : l'écran sait alors qu'il doit se relire. */
+const revOf = (a) => sha(JSON.stringify([a.profile, a.templates, a.whatsapp_id, a.calendar_id, Boolean(a.zernio), Boolean(a.ai_key), a.tested, all('SELECT id FROM files WHERE account_id = ? UNION ALL SELECT -id FROM docs WHERE account_id = ?', a.id, a.id)])).slice(0, 12);
 function state(a) {
-  const p = engine.profileOf(a), base = { live: Boolean(a.live), problem: a.problem, demo: config.demo, ready: Boolean(engine.ready(a)), role: a.role };
+  const p = engine.profileOf(a), base = { rev: revOf(a), live: Boolean(a.live), problem: a.problem, demo: config.demo, ready: Boolean(engine.ready(a)), role: a.role };
   if (a.user) Object.assign(base, { email: a.user.email, userId: a.user.id, admin: isAdmin(a), space: a.id, spaces: team.spacesOf(a.user.id), brand: team.brand() });
   if (['member', 'reader'].includes(a.role)) return { ...base, profile: { company: p.company }, checks: {} }; // un membre ou un lecteur ne voit pas les réglages
   const saved = JSON.parse(a.templates), specs = engine.specsOf(a), warm = engine.newPeopleCap(a), number = a.whatsapp_number;
@@ -90,7 +93,11 @@ const mine = (a, id) => { const l = one('SELECT * FROM leads WHERE id = ? AND ac
 const routes = {
   'GET /api/me': (a) => state(a),
   'POST /api/logout': (a, _, { res }) => { run('DELETE FROM sessions WHERE hash = ?', a.session); res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`); return {}; },
-  'POST /api/profile': (a, b) => saveProfile(a, b),
+  'POST /api/profile': (a, b) => {
+    const p = engine.profileOf(a), sig = (v) => (v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')); // jamais écraser ce qui a changé ailleurs
+    if (b.seen && typeof b.seen === 'object' && Object.entries(b.seen).some(([k, v]) => k in p && sig(p[k]) !== v)) throw new HttpError(409, 'Ces réglages ont changé ailleurs. Votre texte est gardé : relisez, puis enregistrez.');
+    return saveProfile(a, b);
+  },
   'POST /api/zernio/connect': async (a) => ({ url: await zernio.connectUrl(a.id) }),
   'POST /api/zernio/key': async (a, b) => { const k = String(b.key || '').trim(); if (!k.startsWith('sk_')) throw new Invalid('Une clé Zernio commence par sk_.'); await zernio.useKey(a.id, k); await afterConnect(a.id); return state(fresh(a)); },
   'POST /api/zernio/disconnect': async (a) => {
@@ -194,7 +201,7 @@ const routes = {
     const upcoming = all("SELECT b.start_at, b.link, l.id, l.name, l.phone FROM bookings b JOIN leads l ON l.id = b.lead_id WHERE b.account_id = ? AND b.status = 'booked' AND b.end_at > ? ORDER BY b.start_at LIMIT 50", a.id, clock.now()).map((b) => ({ id: b.id, name: b.name, phone: b.phone, label: label(b.start_at, p.tz), link: b.link }));
     const past = all("SELECT b.start_at, l.id, l.name FROM bookings b JOIN leads l ON l.id = b.lead_id WHERE b.account_id = ? AND b.status = 'booked' AND b.outcome IS NULL AND b.end_at <= ? AND b.end_at > ? ORDER BY b.start_at DESC LIMIT 20", a.id, clock.now(), clock.now() - 30 * DAY).map((b) => ({ id: b.id, name: b.name, label: label(b.start_at, p.tz) }));
     const warm = engine.newPeopleCap(a), waiting = rows.filter((r) => r.state === 'new' && !r.callReason).length;
-    return { past, warm: a.live && warm.day && waiting && engine.openedToday(a) >= warm.cap ? { ...warm, waiting } : null, space: a.id, leads: rows, calls: rows.filter((r) => r.callReason).sort((x, y) => y.callSince - x.callSince), upcoming, live: Boolean(a.live), problem: a.problem };
+    return { past, warm: a.live && warm.day && waiting && engine.openedToday(a) >= warm.cap ? { ...warm, waiting } : null, space: a.id, rev: revOf(a), leads: rows, calls: rows.filter((r) => r.callReason).sort((x, y) => y.callSince - x.callSince), upcoming, live: Boolean(a.live), problem: a.problem };
   },
   'POST /api/leads/add': (a, b) => { const r = engine.addLead(a, { name: b.name, phone: b.phone, email: b.email, note: b.note, campaign: b.campaign, consent: b.consent === true, consentText: b.consentText, source: 'ajout à la main' }); if (r.status === 'stopped') throw new HttpError(409, 'Cette personne a dit stop. On ne peut plus lui écrire.'); return r; },
   'GET /api/leads/:id': (a, _, { id }) => ({ ...leadRow(mine(a, id), engine.profileOf(a)), messages: all('SELECT dir, author, text, action, reason, at, status, error FROM messages WHERE lead_id = ? ORDER BY at, id', Number(id)) }),
@@ -203,7 +210,10 @@ const routes = {
     if (l.state === 'stopped') throw new HttpError(409, 'Cette personne a dit stop.');
     if (!engine.windowOpen(l)) throw new HttpError(409, 'WhatsApp interdit d\'écrire librement plus de 24 h après son dernier message.');
     if (!a.live) throw new HttpError(409, 'L\'agent est en pause : allumez-le pour écrire d\'ici, ou écrivez depuis votre téléphone.');
-    const m = await engine.humanSend(a, l, text); if (!m || m.status === 'failed') throw new HttpError(502, m?.error || 'Le message n\'est pas parti.');
+    const key = b.once ? `${l.id}:${String(b.once).slice(0, 60)}` : null; if (key && sentOnce.has(key)) { await sentOnce.get(key); return {}; } // la réponse s'était perdue : le message est déjà parti
+    const go = engine.humanSend(a, l, text).then((m) => { if (!m || m.status === 'failed') throw new HttpError(502, m?.error || 'Le message n\'est pas parti.'); });
+    if (key) { sentOnce.set(key, go); if (sentOnce.size > 500) sentOnce.delete(sentOnce.keys().next().value); }
+    try { await go; } catch (e) { sentOnce.delete(key); throw e; }
     return {};
   },
   'POST /api/leads/:id/take': (a, _, { id }) => { mine(a, id); run("UPDATE leads SET state = 'human', reply_due = NULL WHERE id = ? AND state != 'stopped'", Number(id)); return {}; },
@@ -262,23 +272,23 @@ async function addFile(a, req, q) {
   run('INSERT INTO files (account_id, name, use_when, type, url, filename, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', a.id, name, when, rule[0], url, filename, data.length, clock.now());
   return state(fresh(a));
 }
-async function simulate(a, b) {
+export async function simulate(a, b) {
   limit(`sim:${a.id}`, 120, HOUR);
   if (!engine.checklist(a).profile) throw new Invalid('Finissez d\'abord la fiche.');
   if (!engine.checklist(a).ai) throw new Invalid('Ajoutez d\'abord la clé de l\'IA.');
   const p = forNiche(engine.profileOf(a), b.niche), files = engine.filesOf(a.id), specs = engine.specsOf(a), inbound = b.inbound === true;
   const h = (Array.isArray(b.history) ? b.history : []).slice(-40).map((m) => ({ dir: m.dir === 'in' ? 'in' : 'out', text: String(m.text || '').slice(0, 1500) }));
   if (h.at(-1)?.dir !== 'in') throw new Invalid('Écrivez un message.');
-  const slots = shortlist(await freeSlots(a, p)), known = new Set(slots.map((s) => s.code));
+  const { slots, dates } = await slotsFor(a, p, h, { offered: (Array.isArray(b.offered) ? b.offered : []).filter((c) => /^\d{4}-\d{4}$/.test(c)).slice(-20) }), known = new Set(slots.map((s) => s.code));
   const offered = (Array.isArray(b.offered) ? b.offered : []).filter((c) => known.has(c)), sentFiles = (Array.isArray(b.sentFiles) ? b.sentFiles : []).map(Number).filter(Boolean);
   let out;
-  try { out = await think({ key: engine.aiKeyOf(a), model: a.ai_model, profile: p, history: inbound ? h : [{ dir: 'out', text: (specs[`opening@${b.niche}`] || specs.opening).text }, ...h], slots, offered, files, docs: engine.docsOf(a.id), sentFiles, introduce: inbound && !h.some((m) => m.dir === 'out') }); } catch (e) { throw new HttpError(502, `L'IA n'a pas répondu : ${String(e.message).slice(0, 160)}`); }
+  try { out = await think({ key: engine.aiKeyOf(a), model: a.ai_model, profile: p, history: inbound ? h : [{ dir: 'out', text: (specs[`opening@${b.niche}`] || specs.opening).text }, ...h], slots, dates, offered, files, docs: engine.docsOf(a.id), sentFiles, introduce: inbound && !h.some((m) => m.dir === 'out') }); } catch (e) { throw new HttpError(502, `L'IA n'a pas répondu : ${String(e.message).slice(0, 160)}`); }
   run('UPDATE accounts SET tested = 1 WHERE id = ?', a.id);
   const s = slots.find((x) => x.code === out.creneau), f = files.find((x) => `F${x.id}` === out.fichier), pass = `${out.intro ? `${out.intro} ` : ''}${handText(p)}`;
   return { action: out.action, reason: out.raison, offered: [...offered, ...out.proposes], file: f?.name || null, sentFiles: f ? [...sentFiles, f.id] : sentFiles,
     message: out.action === 'fixer' ? `${out.intro ? `${out.intro} ` : ''}C'est noté, ${s.label}.` : out.action === 'passer' ? pass : out.message || pass };
 }
-const TOOLS = tools({ state, saveProfile, submit, simulate, addDoc, dropDoc, profile: engine.profileOf, stats: (a, d) => stats(a.id, engine.profileOf(a), d), pause: (a) => run('UPDATE accounts SET live = 0 WHERE id = ?', a.id) });
+export const TOOLS = tools({ state, saveProfile, submit, simulate, addDoc, dropDoc, profile: engine.profileOf, stats: (a, d) => stats(a.id, engine.profileOf(a), d), pause: (a) => run('UPDATE accounts SET live = 0 WHERE id = ?', a.id) });
 const isCalendar = (x) => /google|microsoft|outlook|gmail/i.test(x.platform) && !/ads|business|chat|analytics|drive/i.test(x.platform);
 async function afterConnect(id) {
   const list = (await zernio.listAccounts(id)).filter((x) => x.platform === 'whatsapp' && x.isActive);
@@ -308,7 +318,7 @@ async function handle(req, res) {
   res.setHeader('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'same-origin');
   if (secure) res.setHeader('strict-transport-security', 'max-age=31536000');
-  if (m === 'GET' && path === '/health') return reply(res, 200, { ok: true });
+  if (m === 'GET' && path === '/health') return reply(res, 200, { ok: true, app: 'setter-by-kyan', demo: config.demo, place: PLACE, ...(process.env.SETTER_RUN ? { run: sha(process.env.SETTER_RUN) } : {}) });
   if (m === 'GET' && path === '/') { // la marque se voit dès l'écran de connexion
     const b = team.brand();
     return reply(res, 200, file('index.html').toString().replace('<title>Setter by Kyan', () => `<title>${esc(b.name)}`).replace(/<link rel="icon"[^>]*>/, (x) => (b.logo ? `<link rel="icon" href="/brand/logo?${b.logo}">` : x)), 'text/html');
@@ -392,7 +402,9 @@ async function handle(req, res) {
   if (!Object.hasOwn(routes, name)) throw new HttpError(404, 'Introuvable.');
   reply(res, 200, await routes[name](a, m === 'POST' ? await body(req) : {}, { id: idm?.[1], res, q: url.searchParams }));
 }
+const sentOnce = new Map();
 const DUMMY = hashPassword(token());
+const PLACE = sha(realpathSync(config.dataDir)); // pour que l'outil des skills reconnaisse cette app parmi d'autres, sans montrer le dossier
 export const server = http.createServer((req, res) => handle(req, res).catch((e) => {
   if (res.headersSent) return res.end();
   if (e instanceof HttpError) return reply(res, e.status, { error: e.message });
@@ -403,4 +415,4 @@ export const server = http.createServer((req, res) => handle(req, res).catch((e)
 export function start() {
   return new Promise((ok) => server.listen(config.port, config.host, () => { console.log(`Setter by Kyan est prêt : ${config.publicUrl}`); ok(engine.startLoop(config.demo ? 1500 : 10e3)); }));
 }
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await start();
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await start();
