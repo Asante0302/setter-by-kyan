@@ -1,0 +1,15 @@
+{
+  "name": "setter-by-kyan",
+  "version": "0.1.0",
+  "description": "Un agent WhatsApp qui répond à vos demandes et cale les rendez-vous. Branché en un clic avec Zernio.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js"
+  },
+  "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
+}

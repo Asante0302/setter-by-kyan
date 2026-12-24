@@ -1,0 +1,16 @@
+services:
+  setter:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Visible seulement depuis cette machine. En ligne : mettez un serveur https devant (Caddy, Traefik...).
+      - "127.0.0.1:3000:3000"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      SIGNUPS: ${SIGNUPS:-first}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-claude-sonnet-5-6}
+    volumes:
+      - donnees:/app/data
+volumes:
+  donnees:
