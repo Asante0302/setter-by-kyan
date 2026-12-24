@@ -90,7 +90,7 @@ nav b{background:var(--sun);color:var(--ink);border-radius:99px;min-width:1.6rem
 code{background:var(--water);border-radius:6px;padding:.15rem .4rem;overflow-wrap:anywhere;font-size:.88rem}
 pre{background:var(--water);border-radius:10px;padding:.9rem;overflow:auto;margin:0;font-size:.85rem}
 .days{display:flex;gap:.9rem;flex-wrap:wrap}.days label{display:flex;gap:.4rem;align-items:center;font-weight:400}
-details summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:32px}
+details summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:44px;padding:.65rem 0}
 details[open] summary{margin-bottom:.8rem}
 .sim{border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
 .sim .log{height:340px}
