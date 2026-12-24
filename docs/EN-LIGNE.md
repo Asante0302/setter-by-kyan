@@ -15,9 +15,15 @@ agent.exemple.fr {
 
 5. **Ouvrez l'adresse tout de suite et créez votre compte.** Le premier arrivé est le propriétaire, ensuite les inscriptions se ferment.
 
-## Plusieurs entreprises
+## Plusieurs clients
 
-Mettez `SIGNUPS=open` dans `.env` : tout le monde peut alors créer un compte. Chaque compte a ses clés, ses discussions et ses réglages. Vous devenez responsable des données des autres : lisez [les règles](REGLES.md). Avec `ANTHROPIC_API_KEY` dans `.env`, c'est vous qui payez l'IA de tous les comptes.
+Vous gérez l'agent de vos clients ? Réglages, « Équipe et espaces clients » : un espace par client, puis un lien d'invitation. Un membre voit les discussions et les chiffres de son espace. Un responsable peut aussi le régler. Votre nom, votre logo et vos couleurs se règlent au même endroit.
+
+`SIGNUPS=open` dans `.env` ouvre les inscriptions à tout le monde. Vous devenez responsable des données des autres : lisez [les règles](REGLES.md). Avec `ANTHROPIC_API_KEY` dans `.env`, c'est vous qui payez l'IA de tous les espaces.
+
+## Mot de passe perdu
+
+`docker compose exec setter node scripts/password.js adresse@mail.fr` affiche un nouveau mot de passe.
 
 ## Sauvegarder
 
@@ -25,4 +31,4 @@ Tout est dans le volume `donnees` : la base `setter.db` et la clé `secret.key`.
 
 ## Mettre à jour
 
-Remplacez les fichiers, puis relancez `docker compose up -d --build`. Les données restent.
+Remplacez les fichiers, puis relancez `docker compose up -d --build`. Les données restent. Faites une sauvegarde avant.

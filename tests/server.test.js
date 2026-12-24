@@ -31,13 +31,13 @@ test('de zéro à allumé : compte, Zernio en un clic, fiche, IA, essai, message
   await one('/api/templates', {}); r = await one('/api/live', { on: true }); assert.equal(r.j.live, true, JSON.stringify(r.j));
 });
 test('le jeton Zernio se renouvelle une seule fois, même avec deux appels en même temps', async () => {
-  const id = db.one("SELECT id FROM accounts WHERE email = 'a@exemple.test'").id, { seal, open } = await import('../src/crypto.js');
+  const id = db.one("SELECT account_id AS id FROM access LIMIT 1").id, { seal, open } = await import('../src/crypto.js');
   const c = JSON.parse(open(db.one('SELECT zernio FROM accounts WHERE id = ?', id).zernio)); db.run('UPDATE accounts SET zernio = ? WHERE id = ?', seal(JSON.stringify({ ...c, until: 0 })), id);
   const rs = await Promise.all([one('/api/zernio/accounts'), one('/api/zernio/accounts')]); assert.deepEqual(rs.map((r) => r.status), [200, 200]);
   assert.equal(z.refresh.size, 1);
 });
 test('aucune clé ne sort : ni dans les réponses, ni en clair dans la base', async () => {
-  const c = db.one("SELECT zernio FROM accounts WHERE email = 'a@exemple.test'").zernio; assert.doesNotMatch(c, /at_|rt_/);
+  const c = db.one("SELECT zernio FROM accounts WHERE id = 1").zernio; assert.doesNotMatch(c, /at_|rt_/);
   for (const p of ['/api/me', '/api/leads']) assert.doesNotMatch(JSON.stringify((await one(p)).j), /at_[\da-f]|rt_[\da-f]|sk_/);
 });
 test('le formulaire public demande la case, et ne dit pas qui est déjà connu', async () => {

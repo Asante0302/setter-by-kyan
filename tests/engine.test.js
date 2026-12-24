@@ -10,7 +10,7 @@ const last = (p) => p.sent().at(-1)?.text;
 test('le parcours complet : demande, question, créneau, agenda, confirmation, rappels', async () => {
   const id = await company(), p = person(id, { email: 'claire@exemple.test', note: 'Refaire ma cuisine' });
   await engine.tick(id); assert.equal(p.sent().length, 0, 'pas avant une minute');
-  pass(2 * MIN); await engine.tick(id);
+  pass(3 * MIN); await engine.tick(id);
   assert.match(last(p), /^Bonjour, je suis Julien, de Cuisines Martin\./); assert.doesNotMatch(last(p), /IA|assistant/);
   await exchange(id, p, 'Un vrai projet', say('repondre', "Ok, merci. Qu'est-ce qui vous gêne le plus ?"));
   await exchange(id, p, 'Trop sombre', first);
@@ -50,7 +50,7 @@ test("un stop écrit pendant que l'IA réfléchit bloque sa réponse", async () 
 test('deux messages de suite : une seule réponse', async () => {
   const id = await company(), p = await opened(id);
   z.say(p.phone, 'Bonjour'); pass(5000); await engine.tick(id); z.say(p.phone, 'Un vrai projet'); pass(5000); await engine.tick(id);
-  script.push(say('repondre', "Ok. Qu'est-ce qui vous gêne le plus ?")); pass(2 * MIN); await engine.tick(id); pass(MIN); await engine.tick(id);
+  script.push(say('repondre', "Ok. Qu'est-ce qui vous gêne le plus ?")); pass(3 * MIN); await engine.tick(id); pass(MIN); await engine.tick(id);
   assert.equal(p.sent().length, 2);
 });
 test("un humain écrit depuis le téléphone : l'agent se tait", async () => {
@@ -61,14 +61,14 @@ test("un humain écrit depuis le téléphone : l'agent se tait", async () => {
   assert.equal(p.sent().length, 1); assert.match(p.row.call_reason, /A écrit/);
 });
 test('la réponse de Zernio se perd : le même message ne part pas deux fois', async () => {
-  const id = await company(), p = person(id); pass(2 * MIN);
+  const id = await company(), p = person(id); pass(3 * MIN);
   z.fail.push({ on: 'POST /messages', status: 503, code: 'unavailable', retryable: true, after: true });
   await engine.tick(id); pass(MIN); await engine.tick(id); pass(MIN); await engine.tick(id);
   assert.equal(p.sent().length, 1); assert.equal(p.row.state, 'talking');
   assert.equal(db.all("SELECT * FROM messages WHERE lead_id = ? AND dir = 'out'", p.id).length, 1);
 });
 test("un message refusé pour de bon : la personne passe dans « à rappeler »", async () => {
-  const id = await company(), p = person(id); pass(2 * MIN);
+  const id = await company(), p = person(id); pass(3 * MIN);
   z.fail.push({ on: 'POST /messages', status: 400, code: 'invalid_recipient', message: 'Not on WhatsApp', retryable: false });
   await engine.tick(id); assert.equal(p.row.state, 'human'); assert.match(p.row.call_reason, /Not on WhatsApp/);
 });

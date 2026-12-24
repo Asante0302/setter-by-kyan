@@ -9,10 +9,36 @@
 ## Ce qu'il fait
 
 1. Quelqu'un remplit votre formulaire et coche la case d'accord.
-2. L'agent lui écrit sur WhatsApp une minute plus tard.
+2. L'agent lui écrit sur WhatsApp une à trois minutes plus tard.
 3. Il pose une seule question, puis propose un créneau libre de votre agenda.
 4. La personne dit oui : le rendez-vous est posé dans l'agenda, puis confirmé.
 5. Pas de réponse, un refus, une plainte ? La personne arrive dans votre liste « à rappeler », avec la raison.
+
+Et aussi :
+
+| Vous voulez | L'app le fait |
+|---|---|
+| Recevoir les demandes de vos pubs | Formulaires instantanés de Meta et de Google, lien de formulaire, Make, Zapier, n8n |
+| Répondre à ceux qui écrivent en premier | Oui, si vous l'activez. Il se présente alors comme une IA |
+| Une question différente par métier ou par pub | Une fiche par métier, choisie toute seule |
+| Relancer | 0 à 5 relances : vous réglez le texte, les jours, les heures et le fichier joint |
+| Envoyer un cas client, une vidéo, un vocal | Vous le déposez et vous dites quand l'envoyer |
+| Répondre avec vos vraies infos | Vous collez votre offre et vos questions fréquentes |
+| Protéger un numéro neuf | 10 personnes par jour au début, puis 20, puis 40 |
+| Rattraper un absent | Vous cliquez « Absent », il propose un autre moment |
+| Savoir ce qui marche | Demandes, réponses, rendez-vous, venus, signés, par campagne et par métier |
+| Être prévenu | Par mail et dans le navigateur |
+| Relier votre CRM | Il reçoit chaque événement, et il peut renvoyer « venu », « absent », « signé » |
+| Gérer plusieurs clients | Un espace par client, des invitations, votre nom, votre logo et vos couleurs |
+
+## Le piloter depuis Claude
+
+Dans les réglages, « Piloter depuis Claude » donne une commande à coller dans [Claude Code](https://claude.com/claude-code). Vous pouvez alors dire « analyse mes discussions du mois » ou « crée une fiche pour ma niche ». Claude règle et lit. Il n'écrit à aucun prospect et n'allume pas l'agent.
+
+Deux skills sont dans ce dépôt, Claude Code les trouve quand vous l'ouvrez dans ce dossier :
+
+- `installer-setter` vous guide de l'installation au premier rendez-vous ;
+- `regler-setter` écrit vos fiches, essaie l'agent et lit vos chiffres.
 
 ## Essayer sans rien brancher
 
@@ -41,7 +67,7 @@ Ouvrez http://127.0.0.1:3000, puis suivez les étapes à l'écran :
 | 3. Votre fiche | Vous décrivez votre entreprise | 5 minutes |
 | 4. L'IA | Vous collez une clé | Une clé [Claude](https://platform.claude.com/settings/keys) |
 | 5. L'essai | Vous jouez le client | Rien ne part |
-| 6. Les messages | WhatsApp relit vos 5 modèles | 24 h au plus |
+| 6. Les messages | WhatsApp relit vos modèles | 24 h au plus |
 | 7. Les demandes | Vous copiez le lien du formulaire | Une pub, un site, une bio |
 
 Il n'y a pas de webhook à régler : l'app va lire les réponses toute seule.
@@ -63,14 +89,18 @@ Lisez [les règles](docs/REGLES.md) avant d'allumer l'agent. En bref :
 
 ## Ce qu'il faut savoir
 
-- Version 0.1. Les essais automatiques passent avec un faux Zernio. **Aucun vrai numéro WhatsApp n'a encore été branché** : commencez avec votre propre téléphone.
+- Version 0.2. Les essais automatiques passent avec un faux Zernio. **Aucun vrai numéro WhatsApp n'a encore été branché** : commencez avec votre propre téléphone.
+- L'app passe par la voie officielle de WhatsApp, pas par un QR code détourné. Après 24 h de silence, seul un modèle accepté peut partir.
+- Pour recevoir les alertes par mail, Zernio demande un moyen de paiement.
+- Pas d'agenda Apple : Google ou Outlook.
+- Vous venez de la 0.1 ? Vos données restent. Reconnectez-vous, puis rebranchez Zernio pour utiliser les fichiers et les formulaires de pub.
 - L'agent parle français.
 - Il ne lit ni les vocaux ni les images. Il demande de l'écrire.
 - Le code vérifie chaque réponse avant l'envoi (prix, lien, créneau inventé), mais une IA peut se tromper. Relisez les premières discussions.
 
 ## Pour modifier
 
-`npm test` lance les essais. Les consignes de l'agent sont dans [`src/prompt.md`](src/prompt.md). `node scripts/scenarios.js` rejoue 19 conversations avec la vraie IA (il faut `ANTHROPIC_API_KEY`).
+`npm test` lance les essais. Les consignes de l'agent sont dans [`src/prompt.md`](src/prompt.md). `node scripts/scenarios.js` rejoue 26 conversations avec la vraie IA (il faut `ANTHROPIC_API_KEY`).
 
 ## Licence
 

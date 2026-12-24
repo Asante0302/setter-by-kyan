@@ -71,5 +71,5 @@ export function shortlist(slots) {
   }
   return [...halves.values()].flatMap((h) => (h.length > 1 ? [h[0], h.at(-1)] : h));
 }
-/** Du lundi au vendredi, de 9 h à 19 h : le seul moment où une relance peut partir. */
-export function followupTime(ts, { tz, prefix }) { const l = local(ts, tz); return !(prefix === '33' && holiday(l.y, l.m, l.d)) && l.wd >= 1 && l.wd <= 5 && l.h >= 9 && l.h < 19; }
+/** Le seul moment où une relance peut partir : par défaut du lundi au vendredi, de 9 h à 19 h, jamais un jour férié. */
+export function followupTime(ts, { tz, prefix, followDays, followStart, followEnd }) { const l = local(ts, tz); return !(prefix === '33' && holiday(l.y, l.m, l.d)) && followDays.includes(l.wd) && l.h >= followStart && l.h < followEnd; }
