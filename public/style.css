@@ -75,6 +75,7 @@ nav b{background:var(--sun);color:var(--ink);border-radius:99px;min-width:1.6rem
 .msg.in+.msg.out,.why+.msg,.msg.out+.msg.in{margin-top:.4rem}
 .write{padding:.9rem 1.4rem;border-top:1px solid var(--line);display:flex;gap:.6rem;align-items:flex-end}
 .write textarea{min-height:46px;max-height:140px}
+.thread>p.inside{grid-row:1/-1;place-self:center;padding:1rem}
 .back{display:none}
 
 .steps{list-style:none;margin:1.8rem 0 0;padding:0;max-width:760px}
@@ -147,5 +148,13 @@ nav .name,nav .power{display:none}.switch{display:flex;justify-content:space-bet
 .gate{grid-template-columns:minmax(0,1fr)}.gate .chat{display:none}.gate .side{padding-block:2rem}
 #toast{bottom:5rem}
 }
+@media (max-width:640px){
+table,tbody{display:block}thead{display:none}
+tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem .6rem;padding:.9rem 0;border-bottom:1px solid var(--line)}
+tbody th{grid-column:1/-1;padding:0;border:0}
+td{text-align:left;padding:0;border:0}td::before{content:attr(data-name);display:block;color:var(--soft);font-size:.85rem}
+td span{margin-left:.3rem}
+}
+@media (max-width:359px){nav{padding-inline:.2rem}nav a{padding-inline:.3rem;font-size:.82rem}nav b{min-width:1.3rem;padding-inline:.25rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (pointer:coarse),(max-width:1023px){.call .tel{display:inline-flex;align-items:center;min-height:44px}}

@@ -41,6 +41,8 @@ claude plugin install setter --marketplace Asante0302/setter-by-kyan; claude "/s
 
 Claude vous pose les questions une par une, installe l'app, remplit votre fiche, vous fait essayer l'agent, puis vous guide pour brancher WhatsApp. Vous arrêtez quand vous voulez : il reprend où vous en étiez.
 
+La ligne n'est pas reconnue ? Mettez Claude Code à jour avec `claude update`, puis recommencez.
+
 Déjà dans Claude Code ? Tapez `/plugin install setter --marketplace Asante0302/setter-by-kyan`, puis `/setter:demarrer`.
 
 | La skill | Ce qu'elle fait |

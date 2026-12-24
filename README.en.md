@@ -22,6 +22,8 @@ claude plugin install setter --marketplace Asante0302/setter-by-kyan; claude "/s
 
 Claude asks the questions one by one, installs the app, fills in your profile, lets you play the lead, then guides you through connecting WhatsApp. Stop whenever you like: it picks up where you left off.
 
+The line is not recognised? Update Claude Code with `claude update`, then try again.
+
 | Skill | What it does |
 |---|---|
 | `/setter:demarrer` | Questions, install, connections, up to the first message |
