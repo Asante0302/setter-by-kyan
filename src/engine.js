@@ -84,6 +84,11 @@ function blocked(a, l, kind) {
 async function send(a, l, { text, tpl, values = [], kind = 'agent', action = null, reason = null }) {
   a = account(a.id); l = lead(l.id);
   if (blocked(a, l, kind)) return null;
+  if (l.conversation_id && (tpl || kind === 'human')) { // relire juste avant : un stop a pu arriver pendant une coupure
+    const before = l.last_in_at;
+    await read(a, l); l = lead(l.id);
+    if (blocked(a, l, kind) || (tpl?.startsWith('followup') && l.last_in_at !== before)) return null;
+  }
   let payload, shown = text;
   if (tpl) {
     const t = JSON.parse(a.templates)[tpl]?.active;
@@ -132,7 +137,13 @@ function bodyOf(m) {
   return k === 'audio' ? '[message vocal]' : k === 'image' ? '[image]' : k ? '[fichier]' : '[message illisible]';
 }
 async function read(a, l) {
-  const msgs = await zernio.lastMessages(a.id, l.conversation_id);
+  let msgs;
+  try { msgs = await zernio.lastMessages(a.id, l.conversation_id); } catch (e) {
+    if (e.status !== 404) throw e;
+    run("UPDATE leads SET state = 'human', reply_due = NULL WHERE id = ? AND state != 'stopped'", l.id);
+    if (l.state !== 'stopped' && l.state !== 'human') askCall(l, 'Sa discussion est introuvable dans Zernio.');
+    return;
+  }
   const known = new Set(all('SELECT remote_id FROM messages WHERE lead_id = ? AND remote_id IS NOT NULL', l.id).map((r) => r.remote_id));
   for (const m of msgs) {
     if (known.has(m.id) || when(m) < l.opened_at - MIN) continue; // jamais l'historique d'avant l'accord
@@ -187,6 +198,8 @@ async function reply(a, l) {
   } catch (e) {
     count(a.id, p, 'ai');
     console.error(`[compte ${a.id}] réponse impossible :`, e.message);
+    await read(a, l); l = lead(l.id);
+    if (!l.reply_due) return; // elle a dit stop, ou un humain a répondu
     if (l.failures < 2) return run('UPDATE leads SET failures = failures + 1, reply_due = ? WHERE id = ?', clock.now() + 2 * MIN, l.id);
     return handOver(a, l, `L'agent est en panne : ${String(e.message).slice(0, 150)}`, `Bien reçu, merci. On ${toYou(p)} répond directement.`);
   }
@@ -195,10 +208,10 @@ async function reply(a, l) {
   l = lead(l.id);
   if (!l.reply_due || l.last_in_at !== cutoff) return;
   run('UPDATE leads SET reply_due = NULL, replies = replies + 1 WHERE id = ?', l.id);
-  const { action, message, raison } = out;
+  const { action, message, raison, intro } = out;
   if (action === 'stop') return confirmStop(a, l, raison || 'demande lue par l\'agent');
-  if (action === 'passer') return handOver(a, l, raison || 'L\'agent passe la main.');
-  if (action === 'fixer') return book(a, l, slots.find((s) => s.code === out.creneau), booking);
+  if (action === 'passer') return handOver(a, l, raison || 'L\'agent passe la main.', intro && `${intro} Je préviens l'équipe, on ${toYou(p)} répond directement.`);
+  if (action === 'fixer') return book(a, l, slots.find((s) => s.code === out.creneau), booking, intro ? `${intro} ` : '');
   await send(a, l, { text: message, action, reason: raison || null });
   if (out.proposes.length) run('UPDATE leads SET offered = ? WHERE id = ?', JSON.stringify([...new Set([...JSON.parse(l.offered), ...out.proposes])].slice(-20)), l.id);
   if (action === 'sans_appel') run('UPDATE leads SET no_call = 1, call_reason = NULL WHERE id = ?', l.id);
@@ -208,14 +221,14 @@ async function reply(a, l) {
   }
 }
 /** L'agenda d'abord, le message ensuite : on n'annonce jamais un rendez-vous qui n'existe pas. */
-async function book(a, l, slot, old) {
+async function book(a, l, slot, old, intro) {
   const p = profileOf(a), all_ = await freeSlots(a, p, { ignoreLead: l.id });
-  if (!all_.some((s) => s.start === slot.start)) return slotGone(a, l, all_);
+  if (!all_.some((s) => s.start === slot.start)) return slotGone(a, l, all_, intro);
   let id;
   try {
-    if (old && old.start_at === slot.start) return send(a, l, { text: `C'est toujours bon pour ${label(slot.start, p.tz)}.`, action: 'fixer' });
+    if (old && old.start_at === slot.start) return send(a, l, { text: `${intro}C'est toujours bon pour ${label(slot.start, p.tz)}.`, action: 'fixer' });
     id = Number(run('INSERT INTO bookings (account_id, lead_id, start_at, end_at, calendar_id) VALUES (?, ?, ?, ?, ?)', a.id, l.id, slot.start, slot.end, a.calendar_id).lastInsertRowid);
-  } catch { return slotGone(a, l, all_); }
+  } catch { return slotGone(a, l, all_, intro); }
   if (a.calendar_id) {
     try {
       const ev = await zernio.createEvent(a.id, {
@@ -235,12 +248,13 @@ async function book(a, l, slot, old) {
     if (old.event_id) await zernio.deleteEvent(a.id, old.event_id, old.calendar_id).catch((e) => askCall(l, `Ancien rendez-vous à enlever de l'agenda (${label(old.start_at, p.tz)}) : ${e.message}`));
   }
   run("UPDATE leads SET state = 'booked', call_reason = NULL, offered = '[]' WHERE id = ?", l.id);
-  await send(a, l, { text: `C'est noté, ${label(slot.start, p.tz)}.${l.email && a.calendar_id ? ` L'invitation part sur ${l.email}. C'est la bonne adresse ?` : ''}`, action: 'fixer' });
+  notify(a.id, `Rendez-vous avec ${l.name} : ${label(slot.start, p.tz)}. ${l.phone}`);
+  await send(a, l, { text: `${intro}C'est noté, ${label(slot.start, p.tz)}.${l.email && a.calendar_id ? ` L'invitation part sur ${l.email}. C'est la bonne adresse ?` : ''}`, action: 'fixer' });
 }
-async function slotGone(a, l, slots) {
+async function slotGone(a, l, slots, intro) {
   const p = profileOf(a), n = slots[0];
   if (!n) return handOver(a, l, 'Plus aucun créneau libre.');
-  await send(a, l, { text: `Mince, ce créneau vient de partir. ${n.label.replace(/^./, (c) => c.toUpperCase())}, ça ${p.tone === 'tu' ? "t'" : 'vous '}irait ?`, action: 'repondre' });
+  await send(a, l, { text: `${intro}Mince, ce créneau vient de partir. ${n.label.replace(/^./, (c) => c.toUpperCase())}, ça ${p.tone === 'tu' ? "t'" : 'vous '}irait ?`, action: 'repondre' });
   run('UPDATE leads SET offered = ? WHERE id = ?', JSON.stringify([...JSON.parse(l.offered), n.code]), l.id);
 }
 
@@ -341,6 +355,8 @@ export const tick = (id) => locked(id, async () => {
     // 1. Lire d'abord : un stop doit toujours passer avant un envoi.
     const since = a.cursor || new Date(clock.now() - 5 * MIN).toISOString();
     const { ids, next } = await zernio.changedConversations(id, a.whatsapp_id, since);
+    // Après une coupure, on relit toutes nos discussions : un stop a pu arriver entre-temps.
+    if (!a.cursor) ids.push(...all("SELECT conversation_id AS c FROM leads WHERE account_id = ? AND conversation_id IS NOT NULL AND state != 'stopped'", id).map((r) => r.c));
     for (const c of new Set(ids)) {
       const l = one('SELECT * FROM leads WHERE account_id = ? AND conversation_id = ?', id, c);
       if (l) await read(a, l); // les autres discussions du numéro sont ignorées, sans être ouvertes

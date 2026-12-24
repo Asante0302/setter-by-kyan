@@ -87,3 +87,16 @@ test("l'agent voit aussi la fin de journée", async () => {
   const id = await company(), p = await opened(id);
   await exchange(id, p, "Plutôt en fin d'après-midi", (c) => { assert.ok(c.slots.some((s) => / à 17 h 30$/.test(s.label))); return first(c); });
 });
+test('un stop écrit pendant une coupure de Zernio bloque la relance', async () => {
+  for (const cut of [(id) => db.run('UPDATE accounts SET live = 0, cursor = NULL WHERE id = ?', id), (id) => db.run('UPDATE accounts SET live = 0, cursor = ? WHERE id = ?', new Date(clock.now() + 23 * HOUR).toISOString(), id)]) {
+    const id = await company(), p = await opened(id); cut(id);
+    pass(HOUR); z.say(p.phone, 'STOP'); pass(25 * HOUR);
+    db.run('UPDATE accounts SET live = 1 WHERE id = ?', id); await engine.tick(id); pass(MIN); await engine.tick(id);
+    assert.equal(p.row.state, 'stopped'); assert.ok(p.sent().every((s) => !/pas fini/.test(s.text)));
+  }
+});
+test("« c'est un robot ? Je veux un humain » : la vérité part avec le relais", async () => {
+  const id = await company(), p = await opened(id);
+  await exchange(id, p, "C'est un robot ? Je veux un humain", say('passer', 'x', { raison: 'Veut un humain' }));
+  assert.match(last(p), /^Je suis l'assistant IA de Julien, chez Cuisines Martin\. Je préviens/);
+});

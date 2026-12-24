@@ -10,7 +10,7 @@ const ctx = (x = {}) => ({ profile, slots: [{ start, end: start + 18e5, code: '0
 const faults = (o, c) => check(o, ctx(c)).join(' ; ');
 
 test('les stops sont reconnus sans IA', () => {
-  for (const t of ['stop', 'STOP !', 'Stop.', 'arrêtez de m\'écrire', 'Arrête de me contacter', 'ne me contactez plus', "Ne m'écrivez plus svp", 'supprimez mes données', 'supprimez-moi de votre liste', 'désabonnez-moi', 'Désinscription', 'stop les messages', 'arretez de m envoyer des messages', 'Merci de ne plus me contacter', 'ne plus me contacter', 'Je ne veux plus être contacté', 'laissez-moi tranquille', 'unsubscribe']) assert.ok(STOP.test(t), t);
+  for (const t of ['stop', 'STOP !', 'Stop.', 'arrêtez de m\'écrire', 'Arrête de me contacter', 'ne me contactez plus', "Ne m'écrivez plus svp", 'supprimez mes données', 'supprimez-moi de votre liste', 'désabonnez-moi', 'Désinscription', 'stop les messages', 'arretez de m envoyer des messages', 'Merci de ne plus me contacter', 'ne plus me contacter', 'Je ne veux plus être contacté', 'laissez-moi tranquille', 'Stop merci', 'STOP svp', 'Arrêtez', 'merci, stop', 'unsubscribe']) assert.ok(STOP.test(t), t);
 });
 test('une phrase normale ne déclenche pas de stop', () => {
   for (const t of ['on veut stopper les fuites', "ma cuisine s'arrête au salon", 'il ne faut plus attendre', "ne m'appelez pas, écrivez-moi", 'je ne veux pas de rendez-vous', "l'ancien cuisiniste ne m'a plus écrit", 'on peut arrêter une date ?', 'non merci', 'le chantier est au stop']) assert.ok(!STOP.test(t), t);
@@ -24,6 +24,12 @@ test("« c'est une IA ? » : seule la vérité passe", () => {
     assert.match(faults(say('repondre', 'Je suis Julien, de Cuisines Martin.'), { lastIn: q }), /vérité/, q);
     assert.equal(faults(say('repondre', "Oui, je suis l'assistant IA de Julien, chez Cuisines Martin."), { lastIn: q }), '', q);
   }
+});
+test("à « c'est un robot ? », aucun mensonge ne passe et la vérité part toujours", async () => {
+  for (const m of ["Non non, aucun assistant, c'est Paul en personne.", "Non, pas une IA, c'est bien Paul.", "Je suis l'assistant IA de Julien, chez Cuisines Martin. Non, pas un robot en fait."]) assert.match(faults(say('repondre', m), { lastIn: "C'est un robot ?" }), /vérité/, m);
+  const lie = say('repondre', "Non, pas une IA, c'est bien Paul."), ask = () => think({ key: 'x', profile, history: [{ dir: 'in', text: "C'est un robot ?" }], slots: [], offered: [] });
+  script.push(lie, lie, lie); assert.equal((await ask()).message, "Je suis l'assistant IA de Julien, chez Cuisines Martin.");
+  script.push(say('passer', 'x', { raison: 'y' })); assert.match((await ask()).intro, /assistant IA/);
 });
 test('un créneau : jamais inventé, jamais fixé sans un oui', () => {
   assert.match(faults(say('repondre', 'Jeudi 11 mars à 15 h ?', { proposes: ['0311-1500'] })), /pas dans la liste/);

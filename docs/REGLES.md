@@ -21,7 +21,7 @@ Ce que fait l'app :
 
 1. Par défaut, le premier message dit « Bonjour, je suis [prénom] ». Il **ne dit pas** que c'est une IA.
 2. La case du formulaire le dit avant : « avec l'aide d'un assistant IA ». La preuve est gardée dans la fiche de la personne.
-3. Si on lui demande, l'agent répond toujours la vérité. Le code bloque une réponse qui dirait le contraire.
+3. Si on lui demande « c'est un robot ? », la réponse commence par « Je suis l'assistant IA de [prénom] ». Le code l'impose pour les façons courantes de poser la question. Pour une tournure rare, c'est la consigne donnée à l'IA qui s'applique.
 
 La mention dans la case peut être jugée trop discrète. **Le choix le plus sûr : cochez « Dire dès le premier message que c'est un assistant IA »** dans la fiche. Si vos demandes viennent d'un autre outil que notre formulaire, mettez la mention dans le vôtre, ou cochez cette case.
 

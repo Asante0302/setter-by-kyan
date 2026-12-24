@@ -136,7 +136,7 @@ const routes = {
     try { out = await think({ key: engine.aiKeyOf(a), profile: p, history: [{ dir: 'out', text: templateSpecs(p).opening.text }, ...h], slots, offered }); } catch (e) { throw new HttpError(502, `L'IA n'a pas répondu : ${String(e.message).slice(0, 160)}`); }
     run('UPDATE accounts SET tested = 1 WHERE id = ?', a.id);
     const s = slots.find((x) => x.code === out.creneau);
-    return { action: out.action, reason: out.raison, offered: [...offered, ...out.proposes], message: out.action === 'fixer' ? `C'est noté, ${s.label}.` : out.message || `Je préviens l'équipe, on ${p.tone === 'tu' ? 'te' : 'vous'} répond directement.` };
+    return { action: out.action, reason: out.raison, offered: [...offered, ...out.proposes], message: out.action === 'fixer' ? `${out.intro ? `${out.intro} ` : ''}C'est noté, ${s.label}.` : out.action === 'passer' && out.intro ? `${out.intro} Je préviens l'équipe, on ${p.tone === 'tu' ? 'te' : 'vous'} répond directement.` : out.message || `Je préviens l'équipe, on ${p.tone === 'tu' ? 'te' : 'vous'} répond directement.` };
   },
   'GET /api/leads': (a) => {
     const p = engine.profileOf(a);
